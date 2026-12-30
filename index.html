@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-title" content="Doodle">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="512x512" href="icon512-v1.png">
@@ -219,6 +219,10 @@ img{display:block;-webkit-user-drag:none}
 #sb-fixed-top{top:0}
 #sb-fixed-bottom{bottom:0}
 #sb-fixed-top img,#sb-fixed-bottom img{position:absolute;object-fit:cover}
+/* standalone (home-screen) the real clock/battery sit over the screenshot's
+   own status bar: blur that strip of the print so only the wallpaper
+   continues behind the real, translucent status bar — no doubled clock */
+#stage.standalone #sb-fixed-top img{filter:blur(7px) saturate(1.06) brightness(.94);transform:scale(1.05);transform-origin:50% 0}
 /* ---------- Sheets and boxes ---------- */
 #sheet{position:absolute;inset:0;z-index:40;display:none}
 #sheet.on{display:block}
@@ -803,20 +807,37 @@ var stage = $("stage");
 var H = 480;                 /* stage height in design units (320 wide) */
 var SCALE = 1;
 var SAT = 0, SAB = 0;        /* safe-area insets in design units */
+var TOPBLEED = 0, PHYSH = 0; /* px of stage extending under the status bar */
 function layout(){
   var vw = window.innerWidth, vh = window.innerHeight;
   var probe = getComputedStyle($("safeprobe"));
   var satPx = parseFloat(probe.paddingTop) || 0;
   var sabPx = parseFloat(probe.paddingBottom) || 0;
+  /* full-glass standalone: with black-translucent + viewport-fit=cover iOS
+     hands the page a viewport shorter than the physical screen by exactly
+     the status-bar height (390x797 on the 390x844 iPhone 16e). Size the
+     stage by the PHYSICAL screen height and anchor it to the bottom, so
+     the missing slice extends up behind the translucent status-bar blur
+     instead of becoming a black band at the bottom. */
+  var standalone = window.navigator.standalone === true;
+  stage.classList.toggle("standalone", standalone);
+  PHYSH = vh; TOPBLEED = 0;
+  if (standalone && vh >= vw && window.screen){
+    var sh = Math.max(window.screen.height || 0, window.screen.width || 0);
+    var sw = Math.min(window.screen.height || 0, window.screen.width || 0);
+    if (sh > vh && sh - vh <= 90 && Math.abs(sw - vw) <= 2){
+      PHYSH = sh; TOPBLEED = sh - vh;
+    }
+  }
   SCALE = Math.min(vw/320, 460/320);
-  if (vh/SCALE >= 480){
+  if (PHYSH/SCALE >= 480){
     /* tall enough (the iPhone 16e case, 390x844): the stage fills the whole
        screen edge to edge; notch/home-indicator/Muse tab bar become
        inner padding so backgrounds run behind them, controls stay clear */
-    H = vh/SCALE;
-    SAT = satPx/SCALE; SAB = sabPx/SCALE;
+    H = PHYSH/SCALE;
+    SAT = Math.max(satPx, TOPBLEED)/SCALE; SAB = sabPx/SCALE;
     stage.style.height = H + "px";
-    stage.style.transform = "translate(" + ((vw-320*SCALE)/2) + "px,0px) scale(" + SCALE + ")";
+    stage.style.transform = "translate(" + ((vw-320*SCALE)/2) + "px," + (-TOPBLEED) + "px) scale(" + SCALE + ")";
   } else {
     /* landscape/desktop-short: fit the original 320x480 stage centred */
     SCALE = Math.min(vw/320, vh/480, 460/320);
@@ -2079,7 +2100,7 @@ window.__iforce = {
   openEditor: openEditor,
   gotoInstrPage: gotoInstrPage,
   layout: layout,
-  metrics: function(){ return {H:H, SCALE:SCALE, SAT:SAT, SAB:SAB, canvasH:canvasH()}; }
+  metrics: function(){ return {H:H, SCALE:SCALE, SAT:SAT, SAB:SAB, TOPBLEED:TOPBLEED, PHYSH:PHYSH, canvasH:canvasH()}; }
 };
 
 </script>
