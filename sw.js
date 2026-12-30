@@ -1,5 +1,5 @@
 "use strict";
-var CACHE = "iforce-v3";
+var CACHE = "iforce-v4";
 var FILES = [
   "./",
   "index.html",
