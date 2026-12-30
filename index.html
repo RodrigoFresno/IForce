@@ -814,11 +814,15 @@ function layout(){
   var satPx = parseFloat(probe.paddingTop) || 0;
   var sabPx = parseFloat(probe.paddingBottom) || 0;
   /* full-glass standalone: with black-translucent + viewport-fit=cover iOS
-     hands the page a viewport shorter than the physical screen by exactly
-     the status-bar height (390x797 on the 390x844 iPhone 16e). Size the
-     stage by the PHYSICAL screen height and anchor it to the bottom, so
-     the missing slice extends up behind the translucent status-bar blur
-     instead of becoming a black band at the bottom. */
+     hands the page a layout viewport shorter than the physical screen by
+     exactly the status-bar height (390x797 on the 390x844 iPhone 16e), but
+     the layout origin is the PHYSICAL top of the glass: y=0 sits behind
+     the translucent status-bar blur and the physical bottom is at
+     screen.height, past innerHeight. So size the stage by the PHYSICAL
+     height and keep its top at y=0: backgrounds run behind the clock blur
+     up top and the bottom toolbars land flush on the physical bottom.
+     Shifting the stage up by the missing slice instead (the v2 bug) left
+     that slice as a black band under the toolbar. */
   var standalone = window.navigator.standalone === true;
   stage.classList.toggle("standalone", standalone);
   PHYSH = vh; TOPBLEED = 0;
@@ -835,9 +839,13 @@ function layout(){
        screen edge to edge; notch/home-indicator/Muse tab bar become
        inner padding so backgrounds run behind them, controls stay clear */
     H = PHYSH/SCALE;
+    /* notch/Dynamic-Island class (TOPBLEED>=40) always has a home
+       indicator: never let a 0 bottom inset drop the toolbar buttons
+       onto it */
+    if (TOPBLEED >= 40) sabPx = Math.max(sabPx, 34);
     SAT = Math.max(satPx, TOPBLEED)/SCALE; SAB = sabPx/SCALE;
     stage.style.height = H + "px";
-    stage.style.transform = "translate(" + ((vw-320*SCALE)/2) + "px," + (-TOPBLEED) + "px) scale(" + SCALE + ")";
+    stage.style.transform = "translate(" + ((vw-320*SCALE)/2) + "px,0px) scale(" + SCALE + ")";
   } else {
     /* landscape/desktop-short: fit the original 320x480 stage centred */
     SCALE = Math.min(vw/320, vh/480, 460/320);
