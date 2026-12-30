@@ -1,0 +1,2094 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Doodle">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="512x512" href="icon512-v1.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icon180-v1.png">
+<link rel="apple-touch-icon" sizes="167x167" href="icon167-v1.png">
+<link rel="apple-touch-icon" sizes="152x152" href="icon152-v1.png">
+<link rel="apple-touch-icon" sizes="120x120" href="icon120-v1.png">
+<title>Doodle</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#000;overflow:hidden}
+body{font-family:Helvetica,Arial,sans-serif;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:none}
+input{-webkit-user-select:text;user-select:text;touch-action:manipulation;font-family:Helvetica,Arial,sans-serif}
+button{font-family:Helvetica,Arial,sans-serif;cursor:pointer;background:none;border:none;color:inherit}
+button:active{filter:brightness(.82)}
+#wrap{position:fixed;inset:0;background:#000}
+#safeprobe{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;
+ padding-top:max(env(safe-area-inset-top,0px),var(--top-padding,0px));
+ padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+#stage{position:absolute;left:0;top:0;width:320px;height:480px;transform-origin:0 0;overflow:hidden;background:#fff;color:#000;--sat:0px;--sab:0px}
+.view{position:absolute;inset:0;display:none;flex-direction:column}
+.view.on{display:flex}
+.view.slide{transition:transform .32s ease}
+img{display:block;-webkit-user-drag:none}
+/* ---------- iPhoneOS 3 chrome ---------- */
+.navbar{height:calc(44px + var(--sat));flex:0 0 calc(44px + var(--sat));padding-top:var(--sat);position:relative;display:flex;align-items:center;justify-content:center;
+ background:linear-gradient(#6d6d6d 0,#3a3a3a 49%,#1c1c1c 50%,#000 100%);color:#fff;z-index:5}
+.navbar .title{font-size:20px;font-weight:bold;text-shadow:0 -1px 0 rgba(0,0,0,.7);max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.navbtn{position:absolute;top:calc(7px + var(--sat));height:30px;min-width:52px;padding:0 10px;border-radius:5px;color:#fff;font-size:12px;font-weight:bold;
+ background:linear-gradient(#8a8a8a 0,#555 49%,#333 50%,#222 100%);border:1px solid #111;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 1px 0 rgba(255,255,255,.18);text-shadow:0 -1px 0 rgba(0,0,0,.7)}
+.navbtn.left{left:5px}.navbtn.right{right:5px}
+.navbtn.back{padding-left:16px;clip-path:polygon(11px 0,100% 0,100% 100%,11px 100%,0 50%);border:none}
+.toolbar{height:calc(44px + var(--sab));flex:0 0 calc(44px + var(--sab));padding-bottom:var(--sab);position:relative;display:flex;align-items:center;
+ background:#111 url(assets/ToolbarBackground.png) 0 0/100% 100% no-repeat;z-index:5}
+.toolbtn{height:34px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:bold;
+ background:linear-gradient(#7d7d7d 0,#4c4c4c 49%,#2b2b2b 50%,#1a1a1a 100%);border:1px solid #000;box-shadow:inset 0 1px 0 rgba(255,255,255,.5);text-shadow:0 -1px 0 rgba(0,0,0,.8)}
+/* ---------- Doodle ---------- */
+#view-doodle{background:#fff}
+#paint{flex:1;width:320px;display:block;touch-action:none;background:#fff}
+#doodlebar{padding:5px 6px calc(5px + var(--sab));gap:6px}
+#doodlebar .toolbtn{width:40px;flex:0 0 40px}
+#doodlebar .toolbtn svg{width:22px;height:22px;fill:#fff;filter:drop-shadow(0 -1px 0 rgba(0,0,0,.8))}
+#btn-undo img{width:20px;height:20px}
+#palette{flex:1;display:flex;height:30px;border-radius:6px;overflow:hidden;border:1px solid #000;box-shadow:inset 0 1px 0 rgba(255,255,255,.5);
+ background:linear-gradient(#8b8b8b 0,#5c5c5c 49%,#3d3d3d 50%,#2e2e2e 100%)}
+#palette button{flex:1;display:flex;align-items:center;justify-content:center;border-right:1px solid rgba(0,0,0,.55);box-shadow:inset 1px 0 0 rgba(255,255,255,.25)}
+#palette button:last-child{border-right:none}
+#palette button img{width:16px;height:16px}
+#palette button.sel{background:linear-gradient(#4a4a4a 0,#262626 49%,#101010 50%,#000 100%);box-shadow:inset 0 2px 6px rgba(0,0,0,.9)}
+#swipehint{position:absolute;left:0;top:0;width:320px;z-index:8;transform:translateY(-110%);transition:transform .35s ease;
+ background:rgba(20,26,34,.92) url(assets/iForceBackground-tall.jpg) center/cover;color:#fff;padding:calc(8px + var(--sat)) 10px 9px;text-align:center}
+#swipehint.show{transform:translateY(0)}
+#swipehint p{font-size:14px;line-height:1.25;text-shadow:0 -1px 0 #000}
+#swipehint button{margin-top:7px;width:196px;height:37px;border-radius:9px;background:linear-gradient(#fdfdfd,#c9c9c9);color:#324f85;font-size:15px;font-weight:bold;box-shadow:0 1px 3px rgba(0,0,0,.6)}
+/* ---------- Organize panel ---------- */
+#organize{position:absolute;inset:0;z-index:20;display:none}
+#organize.on{display:block}
+#organize .obstructor{position:absolute;inset:0;background:#000;opacity:0;transition:opacity .25s}
+#organize .panel{position:absolute;left:0;right:0;bottom:0;height:calc(225px + var(--sab));padding:22px 20px calc(14px + var(--sab));transform:translateY(100%);transition:transform .28s ease;
+ background:rgba(0,0,0,.8) url(assets/OrganizeBackground.png) 0 0/100% 100% no-repeat}
+#organize.on .panel{transform:translateY(0)}
+#organize.on .obstructor{opacity:.85}
+.bigbtn{display:block;width:280px;height:59px;margin:0 auto 9px;border-radius:10px;font-size:20px;font-weight:bold;color:#000;
+ background:linear-gradient(#fff 0,#f2f2f2 49%,#d9d9d9 50%,#cfcfcf 100%);border:1px solid #555;box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(0,0,0,.5)}
+.bigbtn.cancel{height:46px;color:#fff;background:linear-gradient(#7a7a7a 0,#3f3f3f 49%,#171717 50%,#000 100%);text-shadow:0 -1px 0 #000}
+/* ---------- Grouped table (Presets) ---------- */
+.grouped{flex:1;overflow-y:auto;padding-bottom:var(--sab);-webkit-overflow-scrolling:touch;background:#c8ced6;
+ background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.14) 0 1px,transparent 1px 5px)}
+.grouped .header{padding:12px 12px 7px;font-size:15px;font-weight:bold;color:#4c566c;text-shadow:0 1px 0 rgba(255,255,255,.8);line-height:1.3}
+.group{margin:0 9px 18px;background:#fff;border:1px solid #a9b0bc;border-radius:10px;overflow:hidden}
+.row{position:relative;display:flex;align-items:center;height:44px;padding:0 8px 0 6px;border-bottom:1px solid #ddd;background:#fff;overflow:hidden}
+.row:last-child{border-bottom:none}
+.row .thumb{width:32px;height:32px;flex:0 0 32px;margin-right:8px}
+.row .thumb img{width:32px;height:32px;object-fit:contain}
+.row .name{flex:1;font-size:15.5px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.flash{background:linear-gradient(#3487e8,#1663d8);color:#fff}
+.bluebtn{flex:0 0 44px;width:44px;height:44px;display:flex;align-items:center;justify-content:center}
+.bluebtn i{width:29px;height:29px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-size:19px;font-weight:bold;
+ background:radial-gradient(circle at 35% 28%,#9fd0ff,#2f7fe0 55%,#1559b8);border:1px solid #0d438f;box-shadow:inset 0 1px 2px rgba(255,255,255,.8),0 1px 1px rgba(0,0,0,.3);text-shadow:0 -1px 0 rgba(0,0,0,.4)}
+.minus{flex:0 0 0;width:0;overflow:hidden;transition:all .22s;display:flex;align-items:center;justify-content:center}
+.editing .minus{flex-basis:38px;width:38px}
+.minus i{width:29px;height:29px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-size:24px;font-weight:bold;line-height:1;
+ background:radial-gradient(circle at 35% 28%,#ffb3ab,#e8321f 55%,#b80f0f);border:1px solid #7d0808;box-shadow:inset 0 1px 2px rgba(255,255,255,.8)}
+.handle{flex:0 0 0;width:0;overflow:hidden;transition:all .22s;display:flex;align-items:center;justify-content:center;touch-action:none}
+.editing .handle{flex-basis:40px;width:40px}
+.handle i{display:block;width:22px;height:16px;background:repeating-linear-gradient(#b5b5b5 0 2px,transparent 2px 5px)}
+.editing .bluebtn{display:none}
+.row .delbtn{position:absolute;right:8px;top:6px;height:32px;padding:0 16px;border-radius:6px;color:#fff;font-size:15px;font-weight:bold;
+ background:linear-gradient(#f58a7d 0,#e03a2a 49%,#c40f0f 50%,#a50d0d 100%);border:1px solid #7d0808;transform:translateX(130%);transition:transform .22s}
+.row.showdel .delbtn{transform:translateX(0)}
+.row.dragging{opacity:.85;box-shadow:0 4px 14px rgba(0,0,0,.4);z-index:3}
+.row.droptarget{background:#d7e8ff}
+#presetsbar{padding:5px 6px calc(5px + var(--sab));gap:8px}
+#presetsbar .toolbtn{padding:0 14px}
+#presetsbar .spacer{flex:1}
+#btn-addpreset img{width:15px;height:15px}
+#btn-settings{width:40px;padding:0}
+#btn-settings i{width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 28%,#fff,#cfcfcf 60%,#9a9a9a);color:#222;font-style:italic;font-family:Georgia,serif;font-weight:bold;font-size:17px;display:flex;align-items:center;justify-content:center}
+#infotip{position:absolute;right:6px;bottom:calc(50px + var(--sab));width:196px;height:172px;z-index:9;display:none}
+#infotip.on{display:block}
+#infotip img{position:absolute;inset:0;width:196px;height:172px}
+#infotip p{position:absolute;left:36px;top:13px;width:138px;color:#fff;font-size:14px;line-height:1.3;text-shadow:0 -1px 0 #000}
+/* ---------- Settings ---------- */
+.clouds{background:#232c38 url(assets/iForceBackground-tall.jpg) center/cover no-repeat}
+#settings-body{flex:1;display:flex;flex-direction:column;align-items:center;padding:14px 0 calc(14px + var(--sab));color:#fff;min-height:0}
+#settings-body .lab{font-size:16px;text-shadow:0 -1px 0 #000}
+.refliprow{display:flex;align-items:center;gap:14px}
+.switch{width:94px;height:27px;border-radius:6px;position:relative;overflow:hidden;border:1px solid rgba(0,0,0,.6);
+ background:linear-gradient(#9db9dd,#5b84c4 49%,#3d6db3 50%,#35619f);box-shadow:inset 0 2px 5px rgba(0,0,0,.45)}
+.switch .track{position:absolute;inset:0;display:flex;transition:transform .18s ease}
+.switch .half{flex:0 0 94px;display:flex;align-items:center;font-size:16px;font-weight:bold;color:#fff;text-shadow:0 -1px 0 rgba(0,0,0,.5)}
+.switch .half.on{justify-content:flex-start;padding-left:14px}
+.switch .half.off{justify-content:flex-end;padding-right:10px;color:#666;text-shadow:0 1px 0 #fff;
+ background:linear-gradient(#f4f4f4,#dcdcdc 49%,#c6c6c6 50%,#bcbcbc)}
+.switch .knob{position:absolute;top:1px;width:47px;height:25px;border-radius:5px;transition:left .18s ease;
+ background:linear-gradient(#fff,#ececec 49%,#d4d4d4 50%,#c9c9c9);border:1px solid #888;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.switch.ison .knob{left:46px}.switch:not(.ison) .knob{left:1px}
+.switch:not(.ison) .track{transform:translateX(-47px)}
+.sbhint{margin-top:5px;padding:0 20px;text-align:center;font-size:12.5px;line-height:1.32;color:#dbe7f5;text-shadow:0 -1px 0 #000}
+.sbrow{display:flex;gap:16px;margin-top:8px;flex:1;min-height:0;width:100%;justify-content:center}
+.sbcol{display:flex;flex-direction:column;align-items:center;gap:5px;height:100%;min-height:0;width:140px;flex:0 0 140px;container-type:size}
+.sbthumb{flex:none;width:min(140px,calc((100cqh - 68px)*390/844 + 10px));border-radius:12px;background:linear-gradient(#fdfdfd,#c9c9c9);padding:5px;box-shadow:0 2px 6px rgba(0,0,0,.6)}
+.sbimgwrap{position:relative;display:block;width:100%;aspect-ratio:390/844}
+.sbthumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:8px;background:#000}
+#sb-marker{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid #2f9bff;border-radius:50%;
+ box-shadow:0 0 0 2px #fff,0 2px 8px rgba(0,0,0,.65);pointer-events:none;transition:left .18s ease,top .18s ease;z-index:2}
+#sb-marker:after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#2f9bff;box-shadow:0 0 0 1.5px #fff}
+.sblab{font-size:11.5px;color:#fff;text-shadow:0 -1px 0 #000;white-space:nowrap}
+.sbswap{height:30px;padding:0 14px;border-radius:8px;background:linear-gradient(#fdfdfd,#c9c9c9);color:#324f85;font-size:13px;font-weight:bold;box-shadow:0 1px 3px rgba(0,0,0,.6)}
+#btn-reset{margin-top:7px;width:90px;height:34px;border-radius:9px;background:linear-gradient(#fdfdfd,#c9c9c9);color:#324f85;font-size:15px;font-weight:bold;box-shadow:0 1px 3px rgba(0,0,0,.6)}
+.segbar{width:280px;height:30px;margin-top:7px;flex:0 0 30px;border-radius:6px;color:#fff;font-size:14px;font-weight:bold;text-shadow:0 -1px 0 rgba(0,0,0,.6);
+ background:linear-gradient(#a7b6c9 0,#7d93ad 49%,#5f7a99 50%,#54708f 100%);border:1px solid #33475e;box-shadow:inset 0 1px 0 rgba(255,255,255,.65)}
+/* ---------- Instructions / Videos ---------- */
+#instr-scroll{flex:1;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}
+#instr-scroll::-webkit-scrollbar{display:none}
+.instr-page{flex:0 0 320px;width:320px;overflow-y:auto;scroll-snap-align:start;background:#000;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.instr-page::-webkit-scrollbar{display:none}
+.instr-page img{width:320px}
+.instr-page.cover{overflow:hidden}
+.instr-page.cover img{width:320px;height:100%;object-fit:cover;object-position:center}
+#instr-dots{position:absolute;left:0;right:0;bottom:calc(6px + var(--sab));display:flex;justify-content:center;gap:5px;pointer-events:none;z-index:4}
+#instr-dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.4)}
+#instr-dots i.sel{background:#fff}
+#instr-arrows{position:absolute;right:5px;top:calc(7px + var(--sat));display:flex;height:30px;border-radius:5px;overflow:hidden;border:1px solid #111;
+ background:linear-gradient(#8a8a8a 0,#555 49%,#333 50%,#222 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+#instr-arrows button{width:42px;display:flex;align-items:center;justify-content:center}
+#instr-arrows button:first-child{border-right:1px solid rgba(0,0,0,.6)}
+#instr-arrows img{width:18px;height:18px}
+.plainlist{flex:1;overflow-y:auto;padding-bottom:var(--sab);-webkit-overflow-scrolling:touch;background:#fff}
+.secthead{height:23px;display:flex;align-items:center;padding:0 10px;color:#fff;font-size:16px;font-weight:bold;text-shadow:0 1px 0 rgba(0,0,0,.5);
+ background:linear-gradient(#b6c0cc,#8b99a9 49%,#7c8b9c 50%,#6d7d8f)}
+.vrow{display:flex;align-items:center;height:68px;border-bottom:1px solid #ddd;background:#fff}
+.vrow img{width:96px;height:63px;object-fit:cover;flex:0 0 96px}
+.vrow .vt{padding-left:8px}
+.vrow .vt b{display:block;font-size:17px}
+.vrow .vt span{font-size:14px;color:#666}
+/* ---------- Load / Save ---------- */
+.lrow{display:flex;align-items:center;height:44px;padding:0 10px 0 6px;border-bottom:1px solid #ddd;background:#fff;position:relative;overflow:hidden}
+.lrow .thumb{width:32px;height:32px;margin-right:8px}
+.lrow .name{flex:1;font-size:17px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow .when{text-align:right;font-size:13px;color:#333;line-height:1.35}
+.lrow .delbtn{position:absolute;right:8px;top:6px;height:32px;padding:0 16px;border-radius:6px;color:#fff;font-size:15px;font-weight:bold;
+ background:linear-gradient(#f58a7d 0,#e03a2a 49%,#c40f0f 50%,#a50d0d 100%);border:1px solid #7d0808;transform:translateX(130%);transition:transform .22s}
+.lrow.showdel .delbtn{transform:translateX(0)}
+#btn-sort img{height:20px}
+#view-save{background:#fff}
+#save-thumbwrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:10px 0}
+#save-thumb{background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.18)}
+#save-panel{margin-top:auto;padding:17px 14px calc(20px + var(--sab));display:flex;gap:12px;align-items:center;
+ background:rgba(0,0,0,.85) url(assets/OrganizeBackground.png) 0 0/100% 100% no-repeat}
+#btn-save-cancel{width:79px;height:46px;flex:0 0 79px;border-radius:9px;background:linear-gradient(#fdfdfd,#c9c9c9);color:#324f85;font-size:15px;font-weight:bold}
+#save-name{flex:1;height:31px;border-radius:6px;border:1px solid #888;padding:0 8px;font-size:16px;box-shadow:inset 0 2px 4px rgba(0,0,0,.25)}
+/* ---------- Preset editor ---------- */
+#view-editor{background:#cfcfcf}
+#editor-name{position:absolute;left:114px;right:8px;top:calc(7px + var(--sat));height:30px;border-radius:6px;border:1px solid #555;text-align:center;font-size:17px;font-weight:bold;box-shadow:inset 0 2px 4px rgba(0,0,0,.3);z-index:6}
+#editor-body{flex:1;position:relative;overflow:hidden}
+#editor-bg{position:absolute;left:0;top:50%;transform:translateY(-50%);width:320px;height:436px}
+#editor-sb{position:absolute;inset:0;display:none;background:#141a22 url(assets/iForceBackground-tall.jpg) center/cover no-repeat}
+#editor-sb.on{display:block}
+#editor-slots{position:absolute;inset:0;z-index:2}
+.sbphone{position:absolute;border-radius:18px;overflow:hidden;background:rgba(10,16,24,.42);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.sbstatus{position:absolute;left:0;right:0;top:0;color:#fff;font-weight:bold}
+.sbghost{position:absolute;border-radius:22%;background:rgba(255,255,255,.30);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
+.sbarrow{position:absolute;background:linear-gradient(90deg,rgba(24,118,238,.94),rgba(46,150,255,.94));
+ clip-path:polygon(0 50%,16% 0,16% 24%,100% 24%,100% 76%,16% 76%,16% 100%)}
+.sbnum{position:absolute;color:#fff;font-weight:bold;text-align:center;text-shadow:0 1px 2px rgba(0,0,0,.8);transform:translateX(-50%)}
+.sbdock{position:absolute;background:rgba(255,255,255,.30);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.sbsearch{position:absolute;border-radius:999px;background:rgba(255,255,255,.34);color:#fff;display:flex;align-items:center;justify-content:center}
+.sbdot{position:absolute;border-radius:50%;background:#fff}
+.sbhome{position:absolute;border-radius:999px;background:rgba(255,255,255,.92)}
+.slot{position:absolute;background:#fff;overflow:hidden}
+.slot canvas{width:100%;height:100%;display:block}
+.slot.sel{outline:3px solid #2f7fe0;outline-offset:-1px;z-index:2}
+#btn-editor-view{position:absolute;right:11px;bottom:calc(14px + var(--sab));width:84px;min-height:44px;border-radius:7px;font-size:11.5px;line-height:1.15;color:#000;
+ background:linear-gradient(#fdfdfd,#d6d6d6 49%,#bdbdbd 50%,#b2b2b2);border:1px solid #666;box-shadow:inset 0 1px 0 #fff;z-index:3;padding:2px 4px}
+#view-slot{background:#fff}
+#slot-paint{flex:1;width:320px;display:block;touch-action:none;background:#fff}
+#slotbar{padding:5px 6px calc(5px + var(--sab));gap:6px}
+#slotbar .toolbtn{width:40px;flex:0 0 40px}
+#slotbar .toolbtn svg{width:22px;height:22px;fill:#fff}
+#slotbar #btn-slot-undo img{width:20px;height:20px}
+#btn-slot-done{width:auto!important;flex:0 0 54px!important;padding:0 8px}
+/* ---------- Fake springboard (modern iPhone, full-screen) ---------- */
+#view-springboard{background:#000}
+#sb-track{position:absolute;inset:0;display:flex;will-change:transform}
+.sb-page{flex:0 0 320px;width:320px;height:100%;position:relative;overflow:hidden;background:#000}
+.sb-page img{position:absolute;object-fit:cover}
+#sb-fixed-top,#sb-fixed-bottom{position:absolute;left:0;width:320px;overflow:hidden;pointer-events:none;z-index:3;background:#000}
+#sb-fixed-top{top:0}
+#sb-fixed-bottom{bottom:0}
+#sb-fixed-top img,#sb-fixed-bottom img{position:absolute;object-fit:cover}
+/* ---------- Sheets and boxes ---------- */
+#sheet{position:absolute;inset:0;z-index:40;display:none}
+#sheet.on{display:block}
+#sheet .dim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+#sheet .box{position:absolute;left:0;right:0;bottom:0;padding:14px 10px calc(12px + var(--sab));transform:translateY(100%);transition:transform .26s ease;
+ background:rgba(40,44,52,.92) url(assets/OrganizeBackground.png) 0 0/100% 100% no-repeat}
+#sheet.on .box{transform:translateY(0)}
+#sheet .sbtn{display:block;width:100%;height:46px;margin-bottom:8px;border-radius:10px;font-size:18px;font-weight:bold;color:#000;
+ background:linear-gradient(#fff,#f0f0f0 49%,#d8d8d8 50%,#cecece);border:1px solid #444}
+#sheet .sbtn.destructive{color:#fff;background:linear-gradient(#f58a7d,#e03a2a 49%,#c40f0f 50%,#a50d0d);text-shadow:0 -1px 0 rgba(0,0,0,.5)}
+#sheet .sbtn.cancel{color:#fff;background:linear-gradient(#7a7a7a,#3f3f3f 49%,#171717 50%,#000);margin-bottom:0}
+#iosbox{position:absolute;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35)}
+#iosbox.on{display:flex}
+#iosbox .box{width:270px;border-radius:12px;padding:16px 14px 12px;text-align:center;color:#fff;
+ background:linear-gradient(rgba(120,140,170,.96),rgba(40,55,85,.96) 55%,rgba(25,38,64,.97));border:2px solid rgba(255,255,255,.65);box-shadow:0 8px 30px rgba(0,0,0,.6)}
+#iosbox h3{font-size:17px;margin-bottom:6px;text-shadow:0 -1px 0 rgba(0,0,0,.6)}
+#iosbox p{font-size:14px;margin-bottom:12px;text-shadow:0 -1px 0 rgba(0,0,0,.6)}
+#iosbox input{width:100%;height:31px;border-radius:6px;border:1px solid #555;padding:0 8px;font-size:16px;margin-bottom:12px}
+#iosbox .abtns{display:flex;gap:10px}
+#iosbox .abtns button{flex:1;height:38px;border-radius:8px;color:#fff;font-size:16px;font-weight:bold;text-shadow:0 -1px 0 rgba(0,0,0,.6);
+ background:linear-gradient(rgba(255,255,255,.45),rgba(255,255,255,.12) 49%,rgba(0,0,0,.12) 50%,rgba(0,0,0,.25));border:1px solid rgba(0,0,0,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
+/* ---------- Splash ---------- */
+#splash{position:absolute;inset:0;z-index:60;background:#fff;transition:opacity .45s ease}
+#splash img{width:320px;height:100%;object-fit:cover;object-position:center top}
+#splash.dark{background:#141a22 url(assets/iForceBackground-tall.jpg) center/cover no-repeat}
+#splash.gone{opacity:0;pointer-events:none}
+
+/* ---------- Instructions (pt-BR manual) ---------- */
+.instr-page{background:#000;color:#fff}
+.instr-inner{padding:20px 17px calc(56px + var(--sab));font-size:16.5px;line-height:1.38}
+.instr-inner h2{font-size:23px;font-weight:normal;text-align:center;margin:2px 0 16px;line-height:1.25}
+.instr-inner p{margin:0 0 15px;text-align:justify}
+.instr-inner p.c{text-align:center}
+.instr-inner img.fig{display:block;margin:14px auto;max-width:100%}
+.instr-inner .inlineic{width:24px;height:24px;display:inline-block;vertical-align:-6px;background:#333;border-radius:5px;padding:2px}
+.instr-inner .pal{display:inline-flex;gap:3px;background:#444;border-radius:5px;padding:4px 6px;vertical-align:-3px}
+.instr-inner .pal i{width:13px;height:13px;display:block}
+.instr-inner .chip{display:inline-block;padding:3px 12px;border-radius:6px;color:#fff;font-size:14px;font-weight:bold;vertical-align:-2px;
+ background:linear-gradient(#8a8a8a 0,#555 49%,#333 50%,#222 100%);border:1px solid #111;box-shadow:inset 0 1px 0 rgba(255,255,255,.45);text-shadow:0 -1px 0 rgba(0,0,0,.7)}
+.mockpanel{width:216px;margin:14px auto;background:#2b2b2b;border-radius:8px;padding:10px}
+.mockpanel div{height:40px;margin-bottom:8px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#000;font-size:16px;font-weight:bold;
+ background:linear-gradient(#fff 0,#f2f2f2 49%,#d9d9d9 50%,#cfcfcf 100%)}
+.mockpanel div.dark{margin-bottom:0;color:#fff;background:linear-gradient(#7a7a7a 0,#3f3f3f 49%,#171717 50%,#000 100%)}
+.mock{width:244px;margin:14px auto;background:#c8ced6;border-radius:5px;overflow:hidden;color:#000;box-shadow:0 2px 10px rgba(0,0,0,.7)}
+.mock .mnav{height:36px;display:flex;align-items:center;justify-content:space-between;padding:0 5px;color:#fff;
+ background:linear-gradient(#6d6d6d 0,#3a3a3a 49%,#1c1c1c 50%,#000 100%)}
+.mock .mtitle{font-size:15px;font-weight:bold;text-shadow:0 -1px 0 rgba(0,0,0,.7)}
+.mock .mbtn{padding:4px 8px;border-radius:5px;color:#fff;font-size:11px;font-weight:bold;
+ background:linear-gradient(#8a8a8a 0,#555 49%,#333 50%,#222 100%);border:1px solid #111;box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+.mock .mhead{padding:8px 10px 5px;font-size:11px;font-weight:bold;color:#4c566c;line-height:1.3}
+.mock .mgroup{margin:2px 8px 10px;background:#fff;border:1px solid #a9b0bc;border-radius:8px;overflow:hidden}
+.mock .mrow{display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid #ddd;font-size:12.5px;font-weight:bold}
+.mock .mrow:last-child{border-bottom:none}
+.mock .mrow.red{outline:3px solid #e00;outline-offset:-3px}
+.mock .mrow .ic{width:22px;flex:0 0 22px;text-align:center}
+.mock .mrow .blue{margin-left:auto;width:20px;height:20px;flex:0 0 20px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;
+ background:radial-gradient(circle at 35% 28%,#9fd0ff,#2f7fe0 55%,#1559b8);border:1px solid #0d438f}
+.mock .mrow .handle{margin-left:auto;color:#aaa;font-size:15px}
+.mminus{display:inline-flex;width:20px;height:20px;flex:0 0 20px;border-radius:50%;color:#fff;align-items:center;justify-content:center;font-weight:bold;font-size:16px;line-height:1;vertical-align:-4px;
+ background:radial-gradient(circle at 35% 28%,#ffb3ab,#e8321f 55%,#b80f0f);border:1px solid #7d0808}
+.mminus.big{width:28px;height:28px;font-size:22px}
+.handlebox{display:inline-block;background:#fff;color:#999;border-radius:3px;padding:0 7px;font-size:15px;vertical-align:-2px}
+.mock .mbar{height:36px;display:flex;align-items:center;gap:7px;padding:0 7px;background:linear-gradient(#555,#111)}
+.mock .minfo{margin-left:auto;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 28%,#fff,#cfcfcf 60%,#9a9a9a);color:#222;font-style:italic;font-family:Georgia,serif;font-weight:bold;font-size:14px;display:flex;align-items:center;justify-content:center}
+.settingsmock .msbody{background:#232c38 url(assets/iForceBackground.jpg) center/cover;padding:12px 10px 14px;color:#fff}
+.msrow{display:flex;align-items:center;justify-content:space-between;font-size:13px;text-shadow:0 -1px 0 #000}
+.mswitch{display:inline-flex;width:74px;height:23px;border-radius:5px;overflow:hidden;border:1px solid rgba(0,0,0,.6);font-size:13px;font-weight:bold}
+.mswitch b{flex:1;display:flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(#9db9dd,#5b84c4 49%,#3d6db3 50%,#35619f)}
+.mswitch i{flex:1;background:linear-gradient(#fff,#ececec 49%,#d4d4d4 50%,#c9c9c9)}
+.mswitch.off b{color:#666;background:linear-gradient(#f4f4f4,#dcdcdc 49%,#c6c6c6 50%,#bcbcbc)}
+.mslab{text-align:center;font-size:13px;margin:10px 0 6px;text-shadow:0 -1px 0 #000}
+.msthumbs{display:flex;gap:8px;justify-content:center}
+.msthumbs img{width:64px;height:138px;object-fit:cover;border:5px solid #e8e8e8;border-radius:8px;background:#000}
+.msreset{width:64px;margin:7px auto 2px;height:28px;border-radius:7px;background:linear-gradient(#fdfdfd,#c9c9c9);color:#324f85;font-size:13px;font-weight:bold;display:flex;align-items:center;justify-content:center}
+.msbtn{height:27px;margin-top:7px;border-radius:6px;color:#fff;font-size:12px;font-weight:bold;text-shadow:0 -1px 0 rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;
+ background:linear-gradient(#a7b6c9 0,#7d93ad 49%,#5f7a99 50%,#54708f 100%);border:1px solid #33475e}
+.reflipmock{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0;padding:10px 12px;border-radius:4px;font-size:16px;
+ background:#232c38 url(assets/iForceBackground.jpg) center/cover}
+.credits{text-align:center}
+.credits p{text-align:center}
+.credits .name{font-size:21px;line-height:1.45;margin-bottom:26px}
+#btn-instr-back,#btn-videos-back{font-size:11px}
+#view-instructions .navbar .title,#view-videos .navbar .title{max-width:118px;font-size:18px}
+</style>
+</head>
+<body>
+<div id="safeprobe"></div>
+<div id="wrap"><div id="stage">
+
+  <!-- DOODLE -->
+  <section class="view on" id="view-doodle">
+    <canvas id="paint" width="960" height="1308"></canvas>
+    <div id="swipehint">
+      <p>Coloque dois dedos no desenho e deslize para baixo para ver as predefinições escondidas da apresentação.</p>
+      <button id="btn-never">Nunca mostrar de novo</button>
+    </div>
+    <div class="toolbar" id="doodlebar">
+      <button class="toolbtn" id="btn-organize" aria-label="Carregar ou salvar">
+        <svg viewBox="0 0 24 24"><path d="M3 5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5zm2 2v10h14V7h-9.2L7.8 5H5z"/></svg>
+      </button>
+      <button class="toolbtn" id="btn-undo" aria-label="Desfazer"><img src="assets/Undo.png" alt=""></button>
+      <div id="palette"></div>
+      <button class="toolbtn" id="btn-trash" aria-label="Apagar">
+        <svg viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L6 9zm4 2v8h2v-8h-2zm4 0v8h2v-8h-2z"/></svg>
+      </button>
+    </div>
+  </section>
+
+  <!-- PRESETS -->
+  <section class="view" id="view-presets">
+    <div class="navbar">
+      <button class="navbtn left" id="btn-none">Nenhuma</button>
+      <div class="title" id="presets-title">Predefinições</div>
+      <button class="navbtn right" id="btn-edit">Editar</button>
+    </div>
+    <div class="grouped" id="presets-list"></div>
+    <div id="infotip"><img src="assets/ToolTip.png" alt=""><p>Toque aqui para ver as instruções do iForce e ajustar as configurações.</p></div>
+    <div class="toolbar" id="presetsbar">
+      <button class="toolbtn" id="btn-fakeexit">Saída Falsa</button>
+      <button class="toolbtn" id="btn-addpreset" aria-label="Adicionar"><img src="assets/Add.png" alt=""></button>
+      <div class="spacer"></div>
+      <button class="toolbtn" id="btn-settings" aria-label="Configurações"><i>i</i></button>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="view clouds" id="view-settings">
+    <div class="navbar"><div class="title">Configurações</div><button class="navbtn right" id="btn-settings-done">Pronto</button></div>
+    <div id="settings-body">
+      <div class="refliprow"><span class="lab">Pode desvirar de novo</span>
+        <button class="switch ison" id="switch-reflip" aria-label="Pode desvirar de novo">
+          <span class="track"><span class="half on">ON</span><span class="half off">OFF</span></span><span class="knob"></span>
+        </button>
+      </div>
+      <div class="lab" style="margin-top:10px">Imagens da Tela Inicial</div>
+      <div class="sbhint">Troque as fotos pelos prints da sua tela. Na miniatura da direita, toque bem em cima do ícone do Doodle para marcar onde ele fica.</div>
+      <div class="sbrow">
+        <div class="sbcol">
+          <button class="sbthumb" id="sb-thumb1" aria-label="Página sem o Doodle"><span class="sbimgwrap"><img id="sb-img1" src="assets/Springboard1.jpg" alt=""></span></button>
+          <div class="sblab">Página sem o Doodle</div>
+          <button class="sbswap" id="sb-swap1">Trocar foto</button>
+        </div>
+        <div class="sbcol">
+          <button class="sbthumb" id="sb-thumb2" aria-label="Página com o Doodle"><span class="sbimgwrap"><img id="sb-img2" src="assets/Springboard2.jpg" alt=""><span id="sb-marker"></span></span></button>
+          <div class="sblab">Página com o Doodle</div>
+          <button class="sbswap" id="sb-swap2">Trocar foto</button>
+        </div>
+      </div>
+      <button id="btn-reset">Restaurar</button>
+      <button class="segbar" id="btn-instructions">Ler as Instruções</button>
+      <button class="segbar" id="btn-videos">Vídeos (precisa de internet)</button>
+      <button class="segbar" id="btn-rostami">www.RostamiMagic.com</button>
+    </div>
+  </section>
+
+  <!-- INSTRUCTIONS -->
+  <section class="view clouds" id="view-instructions">
+    <div class="navbar">
+      <button class="navbtn left back" id="btn-instr-back">Configurações</button>
+      <div class="title">Instruções</div>
+      <div id="instr-arrows">
+        <button id="btn-instr-prev" aria-label="Página anterior"><img src="assets/ArrowLeft.png" alt=""></button>
+        <button id="btn-instr-next" aria-label="Próxima página"><img src="assets/ArrowRight.png" alt=""></button>
+      </div>
+    </div>
+    <div id="instr-scroll">
+<div class="instr-page cover"><img src="assets/00-tall.jpg" alt="iForce — Greg Rostami"></div>
+
+<div class="instr-page"><div class="instr-inner">
+<h2>Introdução</h2>
+<p class="c">Obrigado por comprar o<br>iForce (codinome: Doodle)</p>
+<p>O iForce foi criado para você fazer atos incríveis de mágica, completamente de improviso, com nada além do seu iPhone ou iPod Touch.</p>
+<p>Nosso objetivo foi criar uma ferramenta versátil, que pode ser personalizada na hora para qualquer tema ou situação.</p>
+<p>Também garantimos que ninguém consiga descobrir o segredo do iForce, dando a você <b>TRÊS</b> métodos secretos de se comunicar com o seu iPhone. Isso significa que você pode repetir o iForce várias vezes, usando um segredo diferente a cada vez.</p>
+<p class="c"><b><u>Efeitos que você pode fazer com o iForce:</u></b></p>
+<p class="c">Ler mentes<br>Prever o futuro<br>Forçar um pensamento ou uma ação</p>
+<p class="c">Então vamos começar e <b>aprender o iForce</b>.</p>
+</div></div>
+
+<div class="instr-page"><div class="instr-inner">
+<h2>O lado Doodle do iForce</h2>
+<p>Quando você abre o iForce pela primeira vez, percebe que o ícone e a tela de abertura dizem “Doodle”.</p>
+<img class="fig" src="assets/instr-doodle.jpg" alt="" style="width:196px">
+<p>Você quer que as pessoas pensem que o iForce é só um programinha de desenho. Por isso, logo depois que ele abrir, fique à vontade para desenhar na tela com o dedo, trocar as cores <span class="pal"><i style="background:#000"></i><i style="background:#ff0"></i><i style="background:#0f0"></i><i style="background:#f00"></i><i style="background:#00f"></i></span>, usar o Desfazer <img class="inlineic" src="assets/Undo.png" alt=""> ou limpar a tela com a Lixeira.</p>
+<p>Você também pode Salvar e Carregar os seus desenhos usando o botão da pastinha.</p>
+<div class="mockpanel"><div>Carregar</div><div>Salvar</div><div class="dark">Cancelar</div></div>
+<p>Mas, quando chegar a hora de se apresentar, segure o iPhone perto do pescoço, envolva ele com as duas mãos em concha e finja escrever/desenhar alguma coisa.</p>
+<img class="fig" src="assets/instr-neck.jpg" alt="" style="width:200px">
+<p>Na verdade, você vai usar o deslize de 2 dedos para baixo para ir à página de <b>Predefinições</b>.</p>
+<img class="fig" src="assets/instr-twofinger.jpg" alt="" style="width:200px">
+</div></div>
+
+<div class="instr-page"><div class="instr-inner">
+<h2>Usando as Predefinições</h2>
+<div class="mock">
+  <div class="mnav"><span class="mbtn">Nenhuma</span><span class="mtitle">Predefinições</span><span class="mbtn">Editar</span></div>
+  <div class="mhead">Toque numa predefinição para apresentar.<br>Toque no botão azul para editar.</div>
+  <div class="mgroup">
+    <div class="mrow red"><span class="ic">1</span>1 a 4 (fácil)<span class="blue">›</span></div>
+    <div class="mrow"><span class="ic">1</span>1 a 8 (médio)<span class="blue">›</span></div>
+    <div class="mrow"><span class="ic">○</span>Símbolos ESP (médio)<span class="blue">›</span></div>
+    <div class="mrow"><span class="ic" style="color:#0c0;font-weight:bold">$1</span>Dinheiro (médio)<span class="blue">›</span></div>
+    <div class="mrow"><span class="ic" style="color:#c00">~</span>Comidas (difícil)<span class="blue">›</span></div>
+    <div class="mrow"><span class="ic">↑</span>Setas (difícil)<span class="blue">›</span></div>
+    <div class="mrow"><span class="ic" style="font-size:10px">C C C</span>Cara ou Coroa 3x (difícil)<span class="blue">›</span></div>
+  </div>
+  <div class="mbar"><span class="mbtn">+</span><span class="minfo">i</span></div>
+</div>
+<p>Nesta página você verá 7 predefinições incluídas, que permitem se apresentar imediatamente. Para o nosso primeiro exemplo, toque na predefinição “1 a 4 (fácil)”.</p>
+<p>O iForce agora volta para a interface do Doodle. Aqui você pode fingir que desenha alguma coisa ou desenhar de verdade… de qualquer jeito, a tela vai ser substituída por um dos 4 desenhos da predefinição usando o primeiro segredo do iForce, chamado <b>“Desvirar”</b>.</p>
+<p><i>Se você precisar sair da página de Predefinições sem NENHUMA predefinição selecionada, é só selecionar</i> <span class="chip">Nenhuma</span>.</p>
+</div></div>
+
+<div class="instr-page"><div class="instr-inner">
+<h2>O 1º Segredo “Desvirar”</h2>
+<p>Coloque o seu iPhone de bruços sobre qualquer superfície plana. Agora você vai desvirar o iPhone para mostrar o que escreveu/desenhou na tela. <b>COMO</b> você desvira o iPhone é exatamente como você vai se comunicar em segredo com o iForce.</p>
+<img class="fig" src="assets/instr-flip.jpg" alt="" style="width:216px">
+<p>Quando você olha para as costas do iPhone, começando pelo topo e girando no sentido horário, imagine 1, 2, 3, 4.</p>
+<p>Como selecionamos a predefinição “1 a 4”, se você desvirar o iPhone usando qualquer uma dessas direções, verá um número diferente desenhado na tela. Lembre-se de desvirar o iPhone sobre a mesa; você poderia pegar ele na mão se quisesse, mas deixar ele na mesa é mais convincente.</p>
+<p>Por que você não tenta agora… não é <b>DIVERTIDO?!</b></p>
+</div></div>
+
+<div class="instr-page"><div class="instr-inner">
+<h2>8 itens em vez de 4</h2>
+<p>Agora vamos tentar uma predefinição mais difícil. Use o deslize de 2 dedos para baixo para voltar à página de <b>Predefinições</b>, mas desta vez selecione “1 a 8 (médio)”.</p>
+<div class="mock">
+  <div class="mnav"><span class="mbtn">Nenhuma</span><span class="mtitle">Predefinições</span><span class="mbtn">Editar</span></div>
+  <div class="mhead">Toque numa predefinição para apresentar.<br>Toque no botão azul para editar.</div>
+  <div class="mgroup">
+    <div class="mrow"><span class="ic">1</span>1 a 4 (fácil)<span class="blue">›</span></div>
+    <div class="mrow red"><span class="ic">1</span>1 a 8 (médio)<span class="blue">›</span></div>
+    <div class="mrow"><span class="ic">○</span>Símbolos ESP (médio)<span class="blue">›</span></div>
+    <div class="mrow"><span class="ic" style="color:#0c0;font-weight:bold">$1</span>Dinheiro (médio)<span class="blue">›</span></div>
+    <div class="mrow"><span class="ic" style="color:#c00">~</span>Comidas (difícil)<span class="blue">›</span></div>
+    <div class="mrow"><span class="ic">↑</span>Setas (difícil)<span class="blue">›</span></div>
+    <div class="mrow"><span class="ic" style="font-size:10px">C C C</span>Cara ou Coroa 3x (difícil)<span class="blue">›</span></div>
+  </div>
+  <div class="mbar"><span class="mbtn">+</span><span class="minfo">i</span></div>
+</div>
+<p>Com 8 itens, o iForce não só acompanha a direção em que você desvira o iPhone, ele <b>TAMBÉM acompanha a velocidade</b>.</p>
+<img class="fig" src="assets/instr-speed.jpg" alt="" style="width:286px">
+<p class="c">Para “1 a 4”, você desvira rápido (lebre)<br>Para “5 a 8”, você desvira devagar (tartaruga)</p>
+<p>Mais uma vez, as predefinições “5 a 8” giram ao redor do seu iPhone no sentido horário, começando pelo topo.</p>
+<p>Tente esta predefinição agora. No começo, talvez você precise experimentar um pouco para acertar a velocidade, mas logo vai perceber que “5 a 8” (tartaruga) é mais fácil do que “1 a 4” (lebre).</p>
+<p class="c">*** <b>ATENÇÃO</b> ***</p>
+<p>O iForce decide qual desenho mostrar nos primeiros 30 graus ao desvirar o iPhone.</p>
+<img class="fig" src="assets/instr-angle.jpg" alt="" style="width:286px">
+<p>Qualquer coisa que você fizer depois dos 30 graus será ignorada pelo iForce. Isso significa que, se você começar a desvirar o iPhone devagar, depois que passar dos 30 graus pode ir em <b>QUALQUER</b> velocidade… o iForce ainda vai achar que você desviriou devagar.</p>
+<p>O iForce desenha o seu desenho <b>MUITO</b> antes de alguém conseguir ver <b>QUALQUER</b> parte da tela. Isso garante que, ao desvirar o iPhone sobre uma superfície dura, você possa desacelerar o movimento para não danificar o seu iPhone.</p>
+<p>Pratique passar pelos números de 1 a 8 várias vezes, até ficar confortável com isso.</p>
+<p class="c">O próximo segredo que vamos aprender se chama<br><b>“Tela Inicial Falsa”</b>.</p>
+</div></div>
+
+<div class="instr-page"><div class="instr-inner">
+<h2>Personalize a “Tela Inicial Falsa”</h2>
+<p>Antes de ensinarmos o segundo método secreto de comando, devemos personalizar o iForce para usar as imagens da tela inicial do seu iPhone.</p>
+<p>A tela inicial do iPhone de hoje é alta, com uma grade de <b>4 colunas por 6 fileiras</b> de ícones, os pontinhos de página e o “Buscar” acima do dock translúcido de baixo. É para esse formato que a Tela Inicial Falsa foi remapeada.</p>
+<img class="fig" src="assets/Springboard1.jpg" alt="" style="width:170px">
+<p>Primeiro, garanta que você tenha mais de uma página de apps no seu iPhone. <b>Se você tiver só uma página de apps, o que está esperando?! Vá até a App Store e pegue uns apps legais!</b></p>
+<p>Saia do iForce (ou de qualquer outra coisa que estiver aberta).</p>
+<p>Deixe o ícone do “Doodle” numa página que não seja a primeira. Nas duas páginas que você vai fotografar, use o <b>tamanho padrão dos ícones</b> e <b>sem widgets</b> — é assim que as zonas secretas batem certinho com os ícones do seu print.</p>
+<p>Vá até a página que tem o ícone do “Doodle” e tire um print da tela: aperte <b>ao mesmo tempo o botão lateral e o botão de volume para cima</b>. A tela vai piscar, indicando que o print foi salvo nas suas Fotos.</p>
+<img class="fig" src="assets/instr-modern-screenshot.jpg" alt="" style="width:210px">
+<p>Agora deslize para a página à esquerda da página do ícone do “Doodle” e tire outro print dessa página, do mesmo jeito.</p>
+<p>Agora você está pronto para usar essas 2 imagens como a sua <b>Tela Inicial Falsa</b> do iPhone de hoje!</p>
+</div></div>
+
+<div class="instr-page"><div class="instr-inner">
+<h2>2º Segredo “Tela Inicial Falsa”</h2>
+<p>Vamos abrir o “Doodle” de novo. Vá até a página de Predefinições e selecione a predefinição “1 a 8 (médio)”. Desta vez, quando voltar ao programa de desenho, use um <b>deslize de 3 dedos para baixo</b> para entrar no modo “Tela Inicial Falsa”.</p>
+<img class="fig" src="assets/instr-threefinger.jpg" alt="" style="width:176px">
+<p>A tela de exemplo já vem no formato do iPhone de hoje — grade de 4 por 6, pontinhos e “Buscar”, dock translúcido embaixo — para ensinar como usar a “Tela Inicial Falsa” para se comunicar em segredo com o iForce.</p>
+<img class="fig" src="assets/Springboard1.jpg" alt="" style="width:190px">
+<p>Como você pode ver nas setas azuis, as <b>2 colunas da direita, nas 4 primeiras fileiras</b>, selecionam qual desenho vai aparecer: a coluna 3 é 1, 2, 3, 4 e a coluna 4 é 5, 6, 7, 8, de cima para baixo.</p>
+<p>Deslize para a esquerda começando o toque no ícone apropriado para selecionar aquele valor. Não precisa começar da borda da tela: comece em cima do ícone, como quem só está trocando de página. Ao deslizar, você vai para a próxima página, que mostra um exemplo com um ícone falso do Doodle.</p>
+<p>As <b>fileiras 5 e 6, os pontinhos, o “Buscar” e o dock</b> não selecionam nada: deslizar começando ali é só trocar de página, igual ao iPhone de verdade. É o deslize inocente que o espectador pode fazer sem desconfiar de nada.</p>
+<img class="fig" src="assets/Springboard2.jpg" alt="" style="width:190px">
+<p>Toque no ícone do Doodle para fazer a “abertura falsa” do programa.</p>
+<p>O iForce agora vai agir como se estivesse abrindo o Doodle e vai mostrar o item que você selecionou.</p>
+<p>Brinque com este segredo por um tempo, usando o deslize de 3 dedos sem parar e tentando resultados diferentes.</p>
+</div></div>
+
+<div class="instr-page"><div class="instr-inner">
+<h2>Substitua as Telas de Exemplo</h2>
+<p>Depois que você ficar confortável usando a “Tela Inicial Falsa”, já pode substituir as telas de exemplo pelas imagens <b>REAIS</b> da sua tela inicial, que capturamos antes.</p>
+<p>Vá até as Predefinições e selecione o botão <span class="chip">i</span>.</p>
+<div class="mock settingsmock">
+  <div class="mnav"><span></span><span class="mtitle">Configurações</span><span class="mbtn">Pronto</span></div>
+  <div class="msbody">
+    <div class="msrow"><span>Pode desvirar de novo</span><span class="mswitch"><b>ON</b><i></i></span></div>
+    <div class="mslab">Imagens da Tela Inicial</div>
+    <div class="msthumbs"><img src="assets/Springboard1.jpg" alt=""><img src="assets/Springboard2.jpg" alt=""></div>
+    <div class="msreset">Restaurar</div>
+    <div class="msbtn">Ler as Instruções</div>
+    <div class="msbtn">Vídeos (precisa de internet)</div>
+    <div class="msbtn">www.RostamiMagic.com</div>
+  </div>
+</div>
+<p>Esta é a página de configurações do iForce, que você usou para encontrar este manual.</p>
+<p>Em “Imagens da Tela Inicial”, toque em <b>“Trocar foto”</b> embaixo da miniatura da esquerda e escolha, nas suas Fotos, o print da página que <b>NÃO</b> tem o ícone do “Doodle”.</p>
+<img class="fig" src="assets/Springboard1.jpg" alt="" style="width:170px">
+<p>Depois toque em <b>“Trocar foto”</b> embaixo da miniatura da direita e escolha o print da página que tem o ícone do “Doodle”.</p>
+<img class="fig" src="assets/Springboard2.jpg" alt="" style="width:170px">
+<p><b>Último passo, o mais importante:</b> toque na miniatura da direita <b>bem em cima do ícone do Doodle</b>, onde ele fica no seu print. Aparece um círculo azul marcando o lugar. Esse marcador só aparece aqui nas Configurações, nunca na apresentação — é esse ponto que o iForce usa para saber onde o espectador tocou para “abrir” o Doodle, esteja o ícone em qualquer fileira, em qualquer coluna ou até no dock.</p>
+<p>Se um dia trocar o print da direita de novo, marque o ícone outra vez. Pronto: você acabou de fazer a Tela Inicial Falsa ficar igualzinha à sua tela inicial <b>REAL</b>, do iPhone de hoje. Você é esperto, hein!!</p>
+<p>Experimente usar as imagens reais da sua tela inicial algumas vezes, até ficar confortável com este método.</p>
+</div></div>
+
+<div class="instr-page"><div class="instr-inner">
+<h2>3º segredo “Desvirar e Deslizar”</h2>
+<p>O segredo final é uma combinação do segredo “Desvirar” com a “Tela Inicial Falsa”.</p>
+<p>Como sempre, finja desenhar alguma coisa, selecione uma predefinição, faça o deslize de 3 dedos e mostre ao público que você saiu do Doodle.</p>
+<p><b>MAS</b>, desta vez, deixe o iPhone <b>DE BRUÇOS</b> sobre uma superfície plana. Quando chegar a hora de revelar a resposta, você usa o segredo “Desvirar” para desvirar o iPhone. A diferença é que, desta vez, o público vai ver a sua primeira tela da “Tela Inicial Falsa”.</p>
+<p>Diga ao público: <i>“Eu nem vou tocar no iPhone”</i>. (mesmo que você <b>ACABOU</b> de tocar!) Peça para alguém: <i>“Por favor, deslize para a próxima página e abra o app ‘Doodle’.”</i></p>
+<p>Como o iForce sabe que o iPhone foi virado de bruços, ele espera o método “Desvirar” para trocar o desenho em segredo.</p>
+<p><b>Este é um segredo muito poderoso porque:</b></p>
+<p>1. O público vê que nada mudou quando você desvira o iPhone (eles veem uma página da tela inicial quando você colocou o iPhone de bruços, e a <b>MESMA</b> página da tela inicial quando você desvirou).</p>
+<p>2. Como você pede para <b>ELES</b> deslizarem para a próxima tela, eles percebem que têm controle total do iPhone e que é impossível você ter <b>QUALQUER</b> comando.</p>
+<p>3. A pausa natural depois que você desvira o iPhone, seguida do deslize e da abertura do “Doodle”, cria um ótimo desvio de atenção no tempo, que faz eles esquecerem que você tocou no iPhone.</p>
+<p>Brinque com este método por um tempo, até se sentir confortável com ele.</p>
+</div></div>
+
+<div class="instr-page"><div class="instr-inner">
+<h2>O que é “Pode desvirar de novo”?</h2>
+<div class="reflipmock"><span>Pode desvirar de novo</span><span class="mswitch"><b>ON</b><i></i></span></div>
+<p>“Pode desvirar de novo” permite que você fique “desvirando de novo” uma predefinição sem parar, para treinar o uso do iForce.</p>
+<p>Por padrão, “Pode desvirar de novo” fica em <b>ON</b> para que, quando você começar a usar o iForce, possa escolher uma predefinição e desvirar o iPhone várias e várias vezes, vendo desenhos diferentes aparecerem.</p>
+<p>Mas, quando chegar a hora de apresentar o iForce diante de um público, recomendamos deixar “Pode desvirar de novo” em <b>OFF</b>. Eis o porquê:</p>
+<div class="reflipmock"><span>Pode desvirar de novo</span><span class="mswitch off"><i></i><b>OFF</b></span></div>
+<p>Quando você apresenta o iForce, quer que os espectadores peguem o iPhone da mesa imediatamente e examinem ele. Se “Pode desvirar de novo” estiver em <b>ON</b>, há uma grande chance de eles descobrirem o segredo ao desvirar o iPhone eles mesmos.</p>
+<p>Mas, com “Pode desvirar de novo” em <b>OFF</b>, quando você desvira o iPhone pode relaxar, porque <b>TODOS</b> os recursos secretos do iForce são desativados. Os espectadores podem examinar o “Doodle” quanto quiserem. Desde que não façam o deslize de 2 dedos para baixo, não vão encontrar nada.</p>
+<p>Quando “Pode desvirar de novo” estiver em <b>OFF</b>, lembre-se: o <b>ÚNICO</b> jeito de apresentar a sua última predefinição, ou outra predefinição, é voltar à página de Predefinições e selecionar o que você quer apresentar.</p>
+<p><i>Agora é hora de levar o iForce para uma apresentação.</i></p>
+</div></div>
+
+<div class="instr-page"><div class="instr-inner">
+<h2>Uma Apresentação Típica</h2>
+<p>Aproxime-se de alguém,</p>
+<p><i>“Aposto que consigo adivinhar a nota que você vai tirar da carteira!”</i></p>
+<p><i>“Normalmente eu escreveria com caneta e papel, mas como não tenho, deixa eu usar este programa de desenho no iPhone.”</i></p>
+<p>Abra o “Doodle”; a tela mostra as palavras “Ligar pro João” (desenhe isso antes de começar).</p>
+<p><i>“Eu uso este app Doodle para anotar recados rápidos.”</i></p>
+<p>Use a lixeira, desenhe uma carinha feliz, toque no desfazer algumas vezes para mostrar as funções do app.</p>
+<p><i>“Acho que sei qual nota você vai tirar… deixa eu escrever.”</i></p>
+<p>Leve o iPhone perto do pescoço, para as pessoas atrás de você não verem. Faça o deslize de 2 dedos, selecione a predefinição “Dinheiro” e desenhe um cifrão com algumas linhas ao lado.</p>
+<p>(Você não precisa desenhar nada, mas o motivo pelo qual você <b>deveria</b> é que os seus movimentos de escrever parecem mais naturais.)</p>
+<p><i>“Pronto, já sei… já escrevi, o que significa que não posso mudar de ideia.”</i></p>
+<p>Coloque o iPhone de bruços sobre qualquer superfície plana.</p>
+<p><i>“Tire QUALQUER nota, mas por favor não diga uma palavra.”</i></p>
+<p>Digamos que a pessoa tire uma nota de $10. No <b>MOMENTO</b> em que o espectador revela a nota, você comemora:</p>
+<p><i>“ISSSO!!”</i></p>
+<p>Desvire o iPhone rapidamente (da esquerda para a direita, ou seja, o 4) para mostrar que</p>
+<p class="c"><b>Você tinha escrito $10 na tela!!</b></p>
+<p>Espere um pouquinho pelas reações e depois use o desfazer para voltar até a tela em branco. Isso é um convencimento muito poderoso, porque o público vê cada traço do seu dedo desaparecer, dando a entender que você tinha acabado de fazer aqueles traços.</p>
+</div></div>
+
+<div class="instr-page"><div class="instr-inner">
+<h2>Criar e Editar Predefinições</h2>
+<p>Agora que brincamos com algumas das predefinições padrão, é hora de criar as suas.</p>
+<p>Na página de Predefinições, selecione o botão <span class="chip">+</span>.</p>
+<img class="fig" src="assets/instr-editor-new.jpg" alt="" style="width:242px">
+<p class="c">Esta é a página de criação de predefinições.</p>
+<p>Vamos criar uma predefinição chamada “ABCD”. Você pode dar um nome à sua predefinição (ABCD) ou só tocar em retorno, se estiver com pressa.</p>
+<p>Você tem 8 desenhos disponíveis para personalizar numa predefinição. Repare que cada desenho tem um número e também um ícone que indica rápido (lebre) ou devagar (tartaruga).</p>
+<img class="fig" src="assets/instr-editor-abcd.jpg" alt="" style="width:242px">
+<p><b>Toque no DESENHO 1</b></p>
+<img class="fig" src="assets/instr-draw-a.jpg" alt="" style="width:244px">
+<p>Agora você estará numa janela onde vamos desenhar um “A” na tela. Repare que você tem acesso às mesmas funções do “Doodle”… Desfazer, Cores e Lixeira. Depois de desenhar o “A”, escolha Pronto.</p>
+<p>Agora faça a mesma coisa para os desenhos 2, 3 e 4, desenhando as letras B, C e D nos seus respectivos lugares.</p>
+<img class="fig" src="assets/instr-editor-abcd2.jpg" alt="" style="width:242px">
+<p>Quando terminar, você pode <b>TROCAR</b> a posição de dois desenhos. Faça isso segurando o dedo sobre uma predefinição e arrastando ela para outro lugar. Assim, se você errar, pode organizar os desenhos do jeito que quiser.</p>
+<p>Agora toque em “Visão da Tela Inicial”.</p>
+<img class="fig" src="assets/Springboard1.jpg" alt="" style="width:190px">
+<p>Nesta tela, você vê os seus desenhos organizados para o método de comando “Tela Inicial Falsa”, na grade do iPhone de hoje: 4 colunas por 6 fileiras, com os desenhos nas 2 colunas da direita das 4 primeiras fileiras (1 a 4 na coluna 3, 5 a 8 na coluna 4). As fileiras 5 e 6 e o dock não selecionam nada.</p>
+<p>Assim como na “Visão de Desvirar”, você pode adicionar, editar ou trocar os seus desenhos. Fique à vontade para alternar entre essas duas telas e ver como os seus desenhos podem ser acessados usando dois métodos de comando diferentes.</p>
+<p>Quando terminar, selecione <span class="chip">Predefinições</span> para voltar à página de seleção de Predefinições.</p>
+<p>Você verá a sua predefinição “ABCD” no fim da tela.</p>
+<div class="mock">
+  <div class="mnav"><span class="mbtn">Nenhuma</span><span class="mtitle">Predefinições</span><span class="mbtn">Editar</span></div>
+  <div class="mhead">Toque no botão azul para editar a predefinição.</div>
+  <div class="mgroup">
+    <div class="mrow"><span class="ic">1</span>1 a 4 (fácil)<span class="blue">›</span></div>
+    <div class="mrow"><span class="ic">1</span>1 a 8 (médio)<span class="blue">›</span></div>
+    <div class="mrow"><span class="ic">○</span>Símbolos ESP (médio)<span class="blue">›</span></div>
+    <div class="mrow"><span class="ic" style="color:#0c0;font-weight:bold">$1</span>Dinheiro (médio)<span class="blue">›</span></div>
+    <div class="mrow"><span class="ic" style="color:#c00;font-size:10px">Verm.</span>Cores (difícil)<span class="blue">›</span></div>
+    <div class="mrow"><span class="ic">↑</span>Setas (difícil)<span class="blue">›</span></div>
+    <div class="mrow"><span class="ic" style="font-size:10px">C C C</span>Cara ou Coroa 3x (difícil)<span class="blue">›</span></div>
+    <div class="mrow red"><span class="ic">A</span>ABCD<span class="blue">›</span></div>
+  </div>
+  <div class="mbar"><span class="mbtn">+</span><span class="minfo">i</span></div>
+</div>
+<p>Selecione essa predefinição e tente os seus métodos de comando favoritos para mostrar os desenhos A, B, C e D.</p>
+<p>Quando terminar, use o deslize de 2 dedos para voltar à página de Predefinições.</p>
+</div></div>
+
+<div class="instr-page"><div class="instr-inner">
+<h2>Ordenar e Apagar Predefinições</h2>
+<p>Aqui estão algumas outras opções na tela de Predefinições.</p>
+<p>Para apagar predefinições, use o deslize padrão para a esquerda ou para a direita sobre a predefinição.</p>
+<img class="fig" src="assets/instr-delete.jpg" alt="" style="width:286px">
+<p>Você também pode ordenar ou apagar predefinições tocando no botão <span class="chip">Editar</span>.</p>
+<div class="mock">
+  <div class="mnav"><span class="mbtn">Nenhuma</span><span class="mtitle">Predefinições</span><span class="mbtn">Pronto</span></div>
+  <div class="mhead">Toque no botão azul para editar a predefinição.</div>
+  <div class="mgroup">
+    <div class="mrow"><span class="mminus">−</span><span class="ic">1</span>1 a 4 (fácil)<span class="handle">≡</span></div>
+    <div class="mrow"><span class="mminus">−</span><span class="ic">1</span>1 a 8 (médio)<span class="handle">≡</span></div>
+    <div class="mrow"><span class="mminus">−</span><span class="ic">○</span>Símbolos ESP (médio)<span class="handle">≡</span></div>
+    <div class="mrow"><span class="mminus">−</span><span class="ic" style="color:#0c0;font-weight:bold">$1</span>Dinheiro (médio)<span class="handle">≡</span></div>
+    <div class="mrow"><span class="mminus">−</span><span class="ic" style="color:#c00;font-size:10px">Verm.</span>Cores (difícil)<span class="handle">≡</span></div>
+    <div class="mrow"><span class="mminus">−</span><span class="ic">↑</span>Setas (difícil)<span class="handle">≡</span></div>
+    <div class="mrow"><span class="mminus">−</span><span class="ic" style="font-size:10px">C C C</span>Cara ou Coroa 3x (difícil)<span class="handle">≡</span></div>
+    <div class="mrow"><span class="mminus">−</span><span class="ic">A</span>ABCD<span class="handle">≡</span></div>
+  </div>
+  <div class="mbar"><span class="mbtn">Saída Falsa</span><span class="mbtn">+</span><span class="minfo">i</span></div>
+</div>
+<p>Neste modo, você pode apagar predefinições com o <span class="mminus big">−</span>.</p>
+<p>Você também pode mover as predefinições para qualquer lugar da lista segurando o botão <span class="handlebox">≡</span> e arrastando a predefinição para cima e para baixo na lista. Ordenar as predefinições é um ótimo jeito de levar as suas favoritas para o topo da página.</p>
+<p class="c"><b>É ISSO… Você agora aprendeu tudo sobre o iForce.</b></p>
+<p>Agora vamos aprender algumas dicas e truques sobre memorização e apresentação.</p>
+</div></div>
+
+<div class="instr-page"><div class="instr-inner">
+<h2>Sistemas de Memorização</h2>
+<p>Quando você começar a apresentar o iForce, não sinta que precisa apresentar a predefinição mais difícil. Até a predefinição mais fácil (1 a 4), se apresentada com uma boa apresentação, pode ser realmente incrível.</p>
+<p class="c"><b>Sempre imagine os itens da sua predefinição ordenados do menor para o maior.</b></p>
+<p>Aqui estão alguns truques que vão ajudar você a memorizar onde os desenhos estão nas suas predefinições:</p>
+<p><b>Números:</b> isso é óbvio, do menor para o maior<br>
+<b>Dias da semana:</b> eles já estão ordenados<br>
+<b>Nomes:</b> ordene em ordem alfabética (1-Adão, 2-Carlos, 3-Greg, 4-Zeca, etc.)<br>
+<b>Itens numa mesa de jantar:</b> ordene do menor para o maior (sal, colher, xícara, guardanapo, etc.)</p>
+<p>Lembre-se: essa lista ordenada gira ao redor do seu iPhone no sentido horário.</p>
+<p>Digamos que eu esteja apresentando “dia favorito da semana”. O espectador escolhe “sexta-feira”…</p>
+<p>O que eu penso é… começo pelo topo do iPhone, girando no sentido horário bem rápido, dizendo para mim mesmo:</p>
+<p>‘Seg, Ter, Qua, Qui, Sex, <b>PARE</b>’</p>
+<p>Agora estou no topo do iPhone para um desvirar devagar. Eu alcanço e, devagar e dramaticamente, desviro o iPhone pelo topo para revelar a palavra “sexta-feira”.</p>
+<p>Se você apresentar as suas predefinições favoritas com frequência, nem vai precisar usar truques de memória: vai simplesmente <b>VER</b> os itens nas costas do iPhone.</p>
+<p class="c"><b>Aqui está o segredo para memorizar a predefinição mais difícil, “Cara ou Coroa 3x”</b></p>
+<p>“Cara ou Coroa 3x” é baseado no sistema de numeração binária (Cara é 1… e Coroa é 0). Se você não conhece binário, isso parece difícil; mas, depois que pegar o jeito, é <b>MOLEZA</b>.</p>
+<p>Vamos chamar Cara de <b>H</b> e Coroa de <b>T</b>, como está desenhado na predefinição.</p>
+<p>Apresente “Cara ou Coroa 3x” pedindo para alguém colocar 3 moedas aleatoriamente, da esquerda para a direita, com H ou T para cima.</p>
+<p>A primeira moeda tem valor 4… se você vir… H, pense “4”; se vir T, pense “0” (zero).</p>
+<p>A segunda moeda tem valor 2… se você vir H, pense “+ 2”; se vir T, pense “+ 0”.</p>
+<p>A terceira moeda tem valor 1… se você vir… H, pense “+ 1”; se vir T, pense “+ 0”.</p>
+<p>Aqui estão alguns exemplos:<br>
+HTH = 5 (Cara, Coroa, Cara)<br>
+(1º H = 4) + (2º T = 0) + (3º H = 1) = 4+0+1 = 5. Então agora você desviraria um “5”.</p>
+<p>TTH = 1<br>
+(1º T = 0) + (2º T = 0) + (3º H = 1) = 0+0+1 = 1. Então agora você desviraria um “1”.</p>
+<p>HHH = 7<br>
+(1º H = 4) + (2º H = 2) + (3º H = 1) = 4+2+1 = 7. Então agora você desviraria um “7”.</p>
+<p>Só há uma exceção: TTT = 0… nós não temos um “0” zero no nosso iPhone; nesse caso, simplesmente desvire um “8”. Imagine o “8” como dois zeros empilhados um sobre o outro.</p>
+</div></div>
+
+<div class="instr-page"><div class="instr-inner">
+<h2>Considerações Finais do Greg</h2>
+<p>O segredo de uma apresentação poderosa do iForce é a <b>PERSONALIZAÇÃO</b>.</p>
+<p>Imagine pedir para alguém pensar num número entre 1 e 8 e depois revelar o número dela com o iForce… Bocejo (<b>CHATO!!</b>)</p>
+<p>Agora imagine pedir para alguém pensar num amigo em comum que possa estar na sala. Quando você revela o nome do amigo, a resposta emocional é <b>UAU!! PORQUE</b> é uma informação <b>PESSOAL</b> (não só um número chato).</p>
+<p>Sempre enfeite as suas leituras com um <b>MOTIVO</b>. No caso da ideia do nome: <i>“Eu sabia que você ia escolher a Cris, você ficou olhando para ela a noite toda.”</i> Essas pequenas sutilezas vão transformar você de um simples truqueiro em um <b>Mestre Mentalista</b>.</p>
+<p><b>TODA</b> vez que o público revelar o pensamento, você deve sorrir, comemorar ou mostrar emoções de sucesso <b>ANTES</b> de desvirar o iPhone. Isso é <b>MUITO IMPORTANTE</b>. Se você realmente pudesse ler mentes, no momento em que a sua leitura correta fosse confirmada, você não se gabaria do sucesso? Uma boa atuação nesta fase da apresentação faz uma <b>GRANDE</b> diferença em como a sua mágica vai ser percebida.</p>
+<p>Quando repetir o iForce, tente usar um segredo diferente. Lembre-se: demos a você <b>TRÊS</b> métodos… Use eles com sabedoria. Alguns métodos funcionam muito bem em certas situações, e outros não. Além disso, ao repetir o iForce, use predefinições diferentes como efeitos diferentes (com “Dinheiro” você está prevendo o futuro, mas com “ESP” está lendo a mente da pessoa).</p>
+<p>Depois da revelação, <b>SEMPRE</b> use o botão desfazer para voltar por todos os traços do seu dedo. Isso reforça que você deve ter usado vários traços para escrever/desenhar a sua previsão.</p>
+<p>Quando apresentar “1 a 8”, você pode pedir: <i>“Pense num número de um só algarismo… um número <b>ENTRE</b> 0 e 9”</i>. Na maioria das vezes, as pessoas não vão escolher 0 nem 9, porque você disse “<b>ENTRE</b>”. Se alguém escolher 0 ou 9, é só dizer “Eu disse <b>ENTRE</b>”. Assim, o público vai achar que tinha 10 escolhas, em vez de 8.</p>
+<p>Você pode fazer o mesmo com <i>“escolha um número entre 1 e 10”</i>. É só criar uma predefinição “2 a 9” igualzinha à predefinição “1 a 8”, só trocando o “1” por um “9”.</p>
+<p>Tente <b>SEMPRE</b> evitar que o público revele o pensamento falando. Isso destrói todas as teorias de “Reconhecimento de Voz” e torna a sua apresentação mais especial. Em vez de pedir <i>“diga um número”</i>, peça para a pessoa <i>“mostrar com os dedos”</i>. Em vez de pedir <i>“diga qualquer nota de dinheiro”</i>, diga <i>“tire qualquer nota da carteira”</i>.</p>
+<p>Quando desvirar o iPhone, <b>NÃO</b> toque nele por um tempinho. Só desvire e deixe ele descansar. Lembre-se: você quer ter o mínimo de contato possível com o iPhone.</p>
+<p>Com o iForce, <b>VOCÊ</b> parece o mágico; <b>NÃO</b> o iPhone. Ao apresentar o iForce, você deve sempre agir como se os seus poderes mágicos funcionassem mesmo se tivesse usado caneta e papel. Tenha sempre em mente que o app “Doodle” não passa de um jeito prático de anotar alguma coisa.</p>
+<p><b>Com o iForce, a sua imaginação é o único limite.</b> Você pode misturar o iForce com outros efeitos de mágica do mercado (Die Cipher, Mind Power Deck do John Kennedy, Crazy Cube).</p>
+<p>Usar objetos como cartas ou dados permite espiar o resultado em segredo, <b>ANTES</b> de desvirar o iPhone. Por exemplo, “Crazy Cube” é um ótimo truque que deixa você espiar em segredo um dado dentro de um recipiente preto, antes de desvirar o iPhone. Assim, o público acha que <b>VOCÊ</b> nem sabia a orientação do dado.</p>
+<p>E, por fim, lembre-se das 3 regras da mágica…</p>
+<p><b>1. NUNCA revele o segredo.</b> Por favor, não poste o segredo do iForce por toda a internet ou no YouTube. Expor o segredo é ruim para você, é ruim para nós e é ruim para todo mundo que um dia apresentar este efeito.</p>
+<p><b>2. Treine, Treine, Treine…</b> Por mais fácil que tenhamos feito o iForce, não subestime ele. Faça algumas apresentações de treino <b>ANTES</b> de mostrar para alguém.</p>
+<p><b>3. NUNCA REVELE O SEGREDO!!</b> Lembre-se: você acabou de apresentar algo <b>INCRÍVEL</b>. Quando você revela o segredo, você se torna nada, e arruinou a mágica para o seu público.</p>
+<p class="c">Então, o que você está esperando?!<br>Vá lá e <b>DEIXE TODO MUNDO DE BOCA ABERTA…</b><br>e se <b>DIVIRTA</b> com o iForce.</p>
+<p class="c"><i>Greg Rostami</i></p>
+</div></div>
+
+<div class="instr-page"><div class="instr-inner credits">
+<h2>Créditos:</h2>
+<p>Conceito, Arte, Câmera, Edição, Manual,<br>Design de Interface e Apresentações</p>
+<p class="name">Greg Rostami</p>
+<p>Programação, Design de Interface</p>
+<p class="name">Randy Croucher</p>
+<p>Câmera</p>
+<p class="name">Talar Danayan Rostami<br>Ivan Randall</p>
+<p>Agradecimentos especiais a:</p>
+<p class="name">Sareen Tatevosian Rostami<br>Bobbi Croucher<br>Sydney Croucher<br>Tyler Croucher<br>Ethan Croucher</p>
+</div></div>
+</div>
+    <div id="instr-dots"></div>
+  </section>
+
+  <!-- VIDEOS -->
+  <section class="view" id="view-videos">
+    <div class="navbar"><button class="navbtn left back" id="btn-videos-back">Configurações</button><div class="title">Vídeos</div></div>
+    <div class="plainlist" id="videos-list"></div>
+  </section>
+
+  <!-- PRESET EDITOR -->
+  <section class="view" id="view-editor">
+    <div class="navbar">
+      <button class="navbtn left back" id="btn-editor-back">Predefinições</button>
+      <input id="editor-name" type="text" autocomplete="off" autocapitalize="words">
+    </div>
+    <div id="editor-body">
+      <img id="editor-bg" src="assets/PresetEditor-Flip.jpg" alt="">
+      <div id="editor-sb"></div>
+      <div id="editor-slots"></div>
+      <button id="btn-editor-view">Visão da Tela Inicial</button>
+    </div>
+  </section>
+
+  <!-- SLOT DRAW -->
+  <section class="view" id="view-slot">
+    <canvas id="slot-paint" width="960" height="1308"></canvas>
+    <div class="toolbar" id="slotbar">
+      <button class="toolbtn" id="btn-slot-undo" aria-label="Desfazer"><img src="assets/Undo.png" alt=""></button>
+      <div id="slot-palette" style="flex:1;display:flex;height:30px;border-radius:6px;overflow:hidden;border:1px solid #000;background:linear-gradient(#8b8b8b 0,#5c5c5c 49%,#3d3d3d 50%,#2e2e2e 100%)"></div>
+      <button class="toolbtn" id="btn-slot-trash" aria-label="Apagar">
+        <svg viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L6 9zm4 2v8h2v-8h-2zm4 0v8h2v-8h-2z"/></svg>
+      </button>
+      <button class="toolbtn" id="btn-slot-done">Pronto</button>
+    </div>
+  </section>
+
+  <!-- LOAD -->
+  <section class="view" id="view-load">
+    <div class="navbar">
+      <button class="navbtn left" id="btn-load-cancel">Cancelar</button>
+      <div class="title">Carregar Desenho</div>
+      <button class="navbtn right" id="btn-sort"><img id="sort-img" src="assets/SortByName.png" alt="Ordenar"></button>
+    </div>
+    <div class="plainlist" id="load-list"></div>
+  </section>
+
+  <!-- SAVE -->
+  <section class="view" id="view-save">
+    <div class="navbar"><div class="title">Doodle</div></div>
+    <div id="save-thumbwrap"><canvas id="save-thumb" width="744" height="1509"></canvas></div>
+    <div id="save-panel">
+      <button id="btn-save-cancel">Cancelar</button>
+      <input id="save-name" type="text" placeholder="Nome do Desenho" autocomplete="off" autocapitalize="words" enterkeyhint="done">
+    </div>
+  </section>
+
+  <!-- FAKE SPRINGBOARD -->
+  <section class="view" id="view-springboard">
+    <div id="sb-track">
+      <div class="sb-page"><img id="sb-page1" src="assets/Springboard1.jpg" alt=""></div>
+      <div class="sb-page"><img id="sb-page2" src="assets/Springboard2.jpg" alt=""></div>
+    </div>
+    <div id="sb-fixed-top"><img id="sb-fixed-top-img" src="assets/Springboard1.jpg" alt=""></div>
+    <div id="sb-fixed-bottom"><img id="sb-fixed-bottom-img" src="assets/Springboard1.jpg" alt=""></div>
+  </section>
+
+  <!-- ORGANIZE -->
+  <div id="organize">
+    <div class="obstructor" id="organize-dim"></div>
+    <div class="panel">
+      <button class="bigbtn" id="btn-load">Carregar</button>
+      <button class="bigbtn" id="btn-save">Salvar</button>
+      <button class="bigbtn cancel" id="btn-organize-cancel">Cancelar</button>
+    </div>
+  </div>
+
+  <div id="sheet"><div class="dim"></div><div class="box"></div></div>
+  <div id="iosbox"><div class="box"><h3></h3><p></p><input type="text" style="display:none"><div class="abtns"></div></div></div>
+  <div id="splash"><img id="splash-img" src="assets/Default-tall.jpg" alt=""></div>
+  <input type="file" id="file-input" accept="image/*" style="display:none">
+</div></div>
+<script>
+"use strict";
+var DEFAULT_PRESETS = [{"name":"1 a 4 (fácil)","drawings":[[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[139,162],[148,149],[150,146],[153,144],[155,142],[156,141],[157,141],[157,142],[157,148],[158,160],[158,172],[158,186],[158,200],[158,214],[158,228],[158,240],[157,252],[155,261],[155,267],[154,272],[154,274],[154,274]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[132,280],[144,279],[150,279],[156,279],[161,279],[165,279],[168,279],[169,279],[170,279],[171,279],[172,279],[172,279]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[124,163],[128,155],[131,153],[139,150],[146,147],[151,145],[156,144],[159,143],[162,143],[164,143],[166,143],[169,145],[174,151],[177,156],[181,163],[182,169],[183,176],[183,184],[183,192],[182,199],[178,207],[174,215],[169,223],[163,231],[157,238],[151,245],[145,250],[140,254],[135,259],[130,263],[125,266],[122,268],[119,270],[118,271],[117,271],[117,272],[118,272],[125,272],[136,272],[149,272],[161,272],[173,272],[182,272],[189,271],[196,270],[199,270],[202,269],[203,269],[203,269]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[127,166],[135,162],[146,162],[158,162],[167,164],[172,170],[175,178],[176,188],[174,200],[166,211],[157,219],[148,224],[139,227],[145,227],[157,227],[170,230],[181,236],[188,243],[192,252],[193,264],[190,283],[182,294],[177,299],[163,306],[149,310],[128,311],[119,307],[114,302]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[118,149],[113,155],[108,170],[101,185],[95,200],[93,210],[92,214],[106,215],[145,215],[171,215],[190,215],[206,215],[213,215]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[180,148],[177,158],[177,186],[177,225],[177,258],[177,283],[176,291],[175,294]]}],[],[],[],[]]},{"name":"1 a 8 (médio)","drawings":[[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[131,146],[139,135],[142,128],[145,122],[149,121],[149,138],[149,162],[149,175],[149,215],[149,228],[149,248],[149,271],[150,283],[150,292],[151,295]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[137,300],[145,301],[151,301],[157,301],[161,301],[164,301],[170,301]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[109,174],[113,164],[116,159],[120,154],[127,150],[136,147],[145,145],[151,145],[156,145],[160,147],[162,150],[165,156],[167,163],[167,172],[167,180],[164,189],[161,198],[157,207],[152,215],[143,228],[138,236],[134,243],[130,250],[126,256],[122,262],[118,268],[114,274],[111,279],[108,282],[106,286],[112,289],[121,289],[131,289],[138,289],[145,289],[153,289],[161,289],[170,288],[174,288]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[114,154],[122,145],[129,141],[140,139],[148,138],[155,138],[163,142],[168,149],[171,156],[173,167],[172,178],[167,187],[159,196],[150,202],[142,206],[135,209],[130,210],[137,208],[146,208],[154,208],[161,209],[166,211],[173,219],[176,226],[179,235],[180,245],[180,254],[176,262],[171,269],[166,276],[161,281],[155,285],[148,289],[140,291],[133,291],[126,291],[120,288],[117,286]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[126,163],[121,177],[115,191],[104,208],[96,223],[92,234],[91,239],[90,242],[110,242],[135,241],[157,241],[181,241],[193,242],[200,242],[204,242]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[166,176],[164,186],[164,200],[163,218],[160,252],[159,272],[158,289],[158,301],[158,305]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[119,148],[119,151],[119,162],[118,174],[115,192],[115,199],[123,198],[134,196],[146,196],[154,197],[161,201],[168,208],[176,217],[180,227],[182,238],[182,253],[181,264],[172,276],[164,281],[153,284],[140,285],[128,281],[120,275],[117,272],[115,269]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[121,150],[125,150],[139,150],[158,150],[178,150],[190,150],[195,150]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[168,141],[162,148],[156,158],[149,170],[143,183],[138,195],[135,207],[133,225],[132,231],[132,248],[132,259],[133,268],[136,275],[142,280],[149,284],[157,285],[165,284],[173,277],[180,268],[185,257],[187,246],[187,240],[183,234],[178,229],[173,226],[168,224],[161,224],[155,224],[146,224],[141,225],[134,228],[138,230]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[98,317],[105,319],[119,319],[141,319],[167,319],[190,319],[208,318],[219,317],[225,317]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[113,153],[123,155],[138,155],[155,154],[171,152],[183,150],[191,149],[195,149],[196,157],[189,175],[182,195],[173,213],[165,231],[159,248],[154,263],[148,279],[145,289],[143,296],[142,300],[142,303]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[137,232],[147,232],[160,231],[176,229],[187,227],[192,226]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[151,149],[142,156],[134,168],[130,182],[129,198],[131,208],[141,214],[153,216],[172,216],[182,209],[187,199],[190,188],[190,178],[189,169],[184,161],[177,153],[172,151],[158,149],[150,151]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[157,222],[150,222],[139,226],[133,231],[122,250],[121,266],[122,278],[130,288],[144,293],[158,295],[171,294],[182,285],[187,275],[189,265],[190,256],[190,247],[186,238],[175,227],[165,224],[153,223]]}]]},{"name":"Símbolos ESP (médio)","drawings":[[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[221,222],[222,204],[222,194],[222,189],[221,184],[218,173],[205,151],[197,141],[186,132],[173,124],[161,119],[155,118],[137,116],[122,116],[109,119],[97,125],[89,132],[85,135],[76,145],[71,151],[68,158],[65,166],[62,174],[59,182],[58,191],[56,200],[56,214],[56,223],[56,232],[58,241],[61,250],[66,258],[71,267],[77,274],[84,280],[91,285],[99,291],[109,296],[120,300],[138,302],[148,303],[152,303],[163,303],[171,303],[179,299],[185,293],[191,286],[196,279],[202,271],[207,262],[209,257],[212,251],[213,248],[217,234],[219,228],[221,222],[223,218],[224,215]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[152,148],[152,153],[152,166],[152,174],[152,183],[152,207],[152,252],[152,271],[152,288],[152,302],[152,313]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[69,232],[78,231],[86,230],[97,229],[110,227],[126,226],[149,226],[169,226],[183,225],[194,223],[202,222],[210,221],[220,220],[226,219],[230,219],[233,218],[237,218],[240,216]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[74,215],[79,206],[84,198],[87,195],[91,191],[105,184],[116,182],[126,182],[133,184],[141,186],[149,191],[157,196],[164,200],[171,203],[179,205],[187,206],[195,206],[202,205],[211,202],[217,199],[223,196],[226,194],[229,191],[242,180],[246,176]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[79,252],[83,239],[84,233],[88,228],[100,220],[105,218],[109,218],[119,218],[125,220],[131,221],[134,222],[143,226],[150,228],[159,230],[170,233],[177,235],[185,236],[192,236],[201,236],[211,236],[222,232],[230,227],[237,222],[247,214],[250,207],[253,202],[250,201]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[84,294],[85,287],[86,280],[93,270],[101,262],[109,254],[118,249],[130,246],[135,246],[140,247],[142,250],[150,257],[160,265],[172,271],[181,273],[190,275],[194,275],[207,275],[215,274],[223,269],[231,264],[238,257],[245,250],[255,237],[260,227],[263,222]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[89,153],[91,162],[91,167],[91,173],[91,187],[91,206],[90,222],[90,234],[90,247],[89,270],[89,277],[88,294],[88,297],[87,307],[87,315]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[86,153],[96,153],[107,153],[118,153],[128,153],[141,153],[151,153],[161,153],[172,153],[185,152],[190,152],[199,151],[208,150],[216,150],[228,149],[233,149],[237,149],[237,158],[237,170],[238,181],[239,192],[239,203],[239,213],[239,224],[239,235],[239,247],[239,252],[239,257],[239,267],[238,277],[237,283],[237,293],[237,297],[237,300],[237,304],[237,307],[237,311],[237,315],[238,320],[238,326],[233,327],[226,327],[216,327],[206,326],[196,326],[192,326],[179,326],[166,326],[153,326],[143,326],[130,326],[122,326],[115,326],[111,326],[106,326],[101,325],[97,325],[89,325],[84,325],[79,327]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[105,285],[109,278],[114,265],[121,247],[127,225],[129,215],[136,179],[138,161],[142,144],[145,130],[147,121],[148,117],[156,129],[166,144],[175,159],[182,175],[188,190],[192,204],[195,220],[199,237],[203,252],[209,263],[214,270],[221,278],[225,282],[227,285],[217,280],[200,266],[185,252],[169,238],[158,229],[146,221],[133,212],[126,209],[112,203],[98,198],[95,196],[88,193],[81,190],[74,186],[71,184],[84,183],[105,183],[125,183],[145,183],[162,183],[179,182],[193,180],[206,178],[220,177],[236,174],[240,173],[243,172],[246,172],[243,173],[233,181],[223,189],[211,199],[195,213],[185,222],[181,226],[170,233],[166,236],[158,244],[150,251],[144,257],[138,261],[131,264],[126,268],[116,275],[112,278],[105,283],[101,287],[96,292],[93,294]]}],[],[],[]]},{"name":"Dinheiro (médio)","drawings":[[{"c":[0.0,1.0,0.0],"o":1.0,"p":[[51,265],[60,277],[67,278],[76,279],[86,279],[94,279],[102,278],[108,273],[112,268],[114,262],[115,256],[115,248],[115,242],[111,237],[106,233],[100,230],[93,227],[85,224],[76,221],[67,216],[58,212],[51,207],[44,202],[40,198],[38,194],[38,188],[45,180],[63,172],[78,167],[90,164],[98,162],[105,161],[106,161]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[79,119],[78,130],[78,141],[78,160],[78,184],[80,208],[83,231],[85,252],[88,269],[90,286],[92,300],[94,310],[95,314],[95,314]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[164,160],[170,156],[177,151],[183,146],[187,142],[191,139],[194,136],[196,135],[197,135],[197,139],[197,148],[197,160],[197,176],[197,192],[197,205],[197,215],[197,229],[197,238],[197,247],[197,254],[197,259],[197,264],[197,269],[197,273],[197,277],[197,279],[197,280],[197,278]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[169,281],[171,281],[180,281],[189,281],[199,281],[209,281],[218,281],[223,281],[226,281],[228,281],[229,281],[230,281],[232,283],[233,284]]}],[{"c":[0.0,1.0,0.0],"o":1.0,"p":[[49,265],[61,279],[68,279],[72,279],[79,279],[90,277],[99,273],[106,266],[111,258],[114,250],[115,242],[112,232],[106,223],[99,215],[91,208],[84,205],[76,202],[67,200],[59,197],[53,193],[48,189],[47,182],[47,174],[52,159],[66,149],[81,144],[91,144],[98,145],[102,147]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[72,104],[71,110],[72,132],[73,161],[73,188],[73,216],[74,249],[75,265],[78,295],[79,306],[79,316],[80,322]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[154,166],[157,157],[162,150],[169,144],[177,138],[183,136],[186,135],[196,135],[214,136],[220,137],[227,146],[228,149],[231,160],[231,170],[230,183],[226,195],[221,208],[216,220],[210,231],[200,246],[193,256],[185,266],[178,275],[171,281],[164,288],[159,293],[155,297],[154,300],[157,301],[169,301],[185,300],[200,298],[211,297],[220,296],[230,296],[239,296],[245,296],[248,296]]}],[{"c":[0.0,1.0,0.0],"o":1.0,"p":[[56,274],[68,283],[74,283],[80,283],[86,283],[94,282],[100,279],[106,276],[109,273],[113,269],[116,264],[118,260],[119,255],[120,249],[120,242],[120,236],[117,232],[113,227],[108,225],[103,222],[97,220],[92,218],[86,217],[79,216],[73,215],[66,214],[60,212],[54,211],[49,208],[45,206],[43,203],[41,199],[42,195],[47,190],[54,186],[60,183],[68,181],[78,181],[88,181],[99,182],[107,183],[113,183]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[74,136],[74,149],[74,159],[76,175],[80,197],[84,219],[88,240],[91,257],[94,275],[96,293],[98,309],[100,320],[101,325],[104,325]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[166,158],[161,166],[161,172],[160,179],[159,189],[158,196],[157,201],[157,204],[157,206],[157,207],[158,207],[162,205],[169,204],[178,203],[187,203],[199,203],[209,204],[216,205],[221,208],[225,212],[226,216],[227,222],[227,232],[227,241],[226,248],[223,255],[217,262],[210,267],[203,271],[197,275],[190,279],[183,282],[178,284],[172,285],[166,285],[160,282],[158,277]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[166,154],[174,151],[185,151],[203,151],[220,150],[232,150],[241,150],[246,149],[252,149],[255,148],[257,146]]}],[{"c":[0.0,1.0,0.0],"o":1.0,"p":[[53,300],[60,308],[67,308],[75,308],[84,308],[93,305],[99,301],[103,295],[106,291],[107,285],[108,280],[108,275],[104,271],[100,268],[92,264],[86,260],[77,256],[67,251],[58,245],[50,239],[44,234],[39,229],[37,226],[37,220],[45,212],[87,195],[93,192]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[64,163],[62,167],[62,177],[64,195],[68,218],[71,239],[73,260],[74,281],[75,297],[76,314],[77,324],[77,332],[77,336],[77,336]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[137,189],[145,182],[149,181],[153,178],[156,175],[159,173],[161,173],[162,173],[163,173],[163,175],[163,183],[163,206],[163,221],[162,235],[162,246],[161,259],[159,271],[159,280],[157,289],[156,295],[155,299],[155,302],[155,303],[155,304],[155,305],[156,305]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[138,308],[140,306],[147,306],[153,306],[159,306],[166,306],[171,306],[174,306],[175,306]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[226,181],[219,194],[219,201],[217,208],[215,215],[213,222],[211,229],[209,237],[208,243],[208,249],[208,255],[208,260],[208,265],[208,269],[208,274],[209,280],[210,284],[212,288],[213,291],[216,294],[219,296],[221,298],[225,299],[228,300],[232,301],[235,301],[239,301],[242,301],[245,300],[247,298],[251,295],[255,292],[258,289],[260,286],[263,283],[266,279],[269,275],[271,271],[273,266],[275,260],[277,253],[278,246],[278,240],[278,233],[278,228],[278,222],[276,218],[275,214],[274,210],[272,207],[271,204],[270,202],[268,199],[267,196],[265,193],[263,191],[262,189],[260,187],[258,185],[256,184],[254,182],[252,181],[233,179],[231,179],[230,179]]}],[{"c":[0.0,1.0,0.0],"o":1.0,"p":[[40,287],[47,298],[54,298],[61,299],[71,299],[80,298],[89,295],[95,291],[100,287],[104,282],[107,277],[108,273],[109,269],[109,266],[108,262],[103,259],[97,256],[91,253],[84,249],[77,245],[71,241],[64,237],[59,233],[54,228],[51,224],[48,220],[46,216],[46,213],[46,209],[50,205],[58,200],[68,196],[80,192],[88,191]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[75,155],[74,173],[74,188],[74,205],[74,225],[74,245],[74,265],[74,282],[74,294],[73,303],[72,312],[71,317],[71,319],[69,318]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[137,196],[143,190],[147,189],[152,188],[157,187],[162,186],[167,186],[173,186],[178,186],[181,188],[184,192],[186,197],[187,203],[188,210],[188,219],[188,228],[187,236],[184,244],[180,252],[175,259],[170,267],[166,272],[162,278],[157,282],[152,287],[147,290],[142,294],[138,297],[134,300],[132,303],[130,305],[129,306],[129,307],[129,308],[133,308],[144,308],[156,308],[179,308],[186,308],[192,308],[197,308],[200,308],[202,308],[202,305]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[242,198],[235,208],[234,214],[232,221],[230,230],[228,237],[227,246],[226,256],[226,265],[226,272],[226,279],[227,285],[229,291],[231,295],[235,298],[237,301],[240,303],[244,305],[247,306],[251,306],[255,306],[259,304],[263,299],[267,294],[271,289],[276,282],[279,277],[281,272],[283,266],[285,260],[287,254],[288,249],[289,244],[289,239],[289,235],[289,230],[289,227],[289,223],[289,220],[287,217],[285,214],[283,211],[280,208],[277,205],[274,203],[271,201],[267,199],[263,197],[260,196],[258,196],[256,196],[255,196],[255,196]]}],[{"c":[0.0,1.0,0.0],"o":1.0,"p":[[40,280],[43,287],[48,289],[53,291],[59,292],[66,293],[72,293],[77,293],[83,290],[85,287],[88,282],[90,278],[91,272],[92,267],[92,262],[92,257],[91,253],[88,249],[83,245],[78,241],[74,238],[69,234],[62,230],[56,227],[50,224],[43,220],[36,217],[30,213],[26,210],[22,207],[20,204],[20,200],[21,193],[30,188],[40,184],[52,183],[64,183],[74,183],[81,183],[87,182],[88,182]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[59,139],[58,154],[58,168],[58,180],[59,198],[60,214],[62,232],[65,252],[67,269],[69,285],[71,303],[71,309],[71,314],[71,315],[72,309]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[129,162],[128,170],[128,177],[128,185],[127,194],[126,200],[124,206],[123,210],[122,212],[122,213],[123,213],[127,211],[134,209],[142,208],[149,208],[157,208],[163,210],[167,213],[171,217],[174,221],[175,225],[176,230],[176,235],[176,240],[172,246],[168,251],[160,257],[155,262],[149,267],[142,271],[136,274],[132,277],[128,278],[125,279],[121,279],[121,274]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[129,172],[143,169],[159,168],[176,166],[188,164],[196,162],[199,161],[200,159]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[233,171],[224,181],[221,189],[218,197],[214,206],[213,213],[213,219],[213,227],[213,234],[214,240],[217,246],[219,250],[223,253],[228,256],[233,258],[239,260],[245,261],[250,261],[255,261],[259,261],[261,258],[264,253],[267,247],[271,240],[274,234],[276,228],[278,221],[279,215],[280,209],[281,203],[281,198],[281,193],[281,189],[281,186],[281,184],[279,181],[277,179],[275,177],[271,175],[266,174],[261,172],[256,171],[245,170],[241,170],[235,171],[231,172]]}],[{"c":[0.0,1.0,0.0],"o":1.0,"p":[[27,286],[30,290],[35,290],[43,290],[51,288],[59,285],[65,281],[70,277],[74,273],[76,269],[77,265],[77,261],[77,256],[73,252],[68,248],[62,244],[56,240],[48,235],[42,231],[36,226],[32,221],[29,217],[27,212],[27,207],[27,202],[30,198],[37,192],[48,187],[61,182],[75,178],[83,175],[90,172]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[57,148],[57,159],[57,170],[57,186],[57,204],[56,224],[56,244],[55,265],[55,285],[55,303],[54,316],[53,324],[52,328],[52,324]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[124,174],[125,176],[125,178],[125,182],[125,188],[124,196],[123,204],[122,213],[120,225],[120,236],[119,245],[119,255],[119,265],[119,272],[118,279],[118,284],[118,288],[117,290],[117,291],[117,292],[117,292]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[170,185],[164,196],[163,204],[162,211],[160,220],[159,229],[159,237],[159,243],[159,250],[159,257],[161,262],[165,267],[168,271],[172,274],[175,276],[178,277],[181,277],[184,277],[188,274],[191,268],[196,260],[199,254],[202,247],[205,240],[206,234],[207,228],[208,223],[208,217],[208,211],[208,207],[208,203],[206,199],[204,195],[202,192],[199,189],[195,187],[191,186],[187,186],[182,186],[179,186],[178,186],[178,184]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[249,189],[242,201],[242,206],[240,212],[240,218],[239,224],[238,230],[238,237],[238,243],[238,250],[239,254],[241,259],[243,262],[247,265],[250,268],[253,269],[256,270],[260,271],[263,271],[268,271],[272,271],[276,269],[279,265],[284,260],[288,254],[292,249],[294,245],[296,239],[297,235],[298,231],[299,227],[299,223],[299,217],[299,212],[299,207],[299,203],[297,199],[296,196],[294,193],[292,191],[290,188],[287,186],[274,183],[269,182],[264,182],[259,182],[255,183],[248,187],[244,189]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[16,355],[19,352],[26,352],[34,351],[45,349],[56,347],[67,345],[80,343],[93,340],[107,337],[119,335],[133,333],[148,330],[160,329],[173,327],[185,324],[194,323],[205,321],[216,320],[226,319],[237,319],[249,319],[258,318],[268,318],[278,318],[287,318],[294,318],[300,318],[302,318],[303,318],[303,318]]}],[]]},{"name":"Comidas (difícil)","drawings":[[{"c":[1.0,0.0,0.0],"o":1.0,"p":[[33,175],[24,187],[20,212],[17,232],[15,248],[13,257]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[29,169],[31,179],[38,204],[42,224],[46,239],[47,244],[50,247]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[14,220],[24,221],[41,221],[51,221]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[69,217],[66,227],[66,237],[66,245],[66,249],[67,238],[71,229],[77,222],[81,222],[83,230],[84,241],[84,249],[85,241],[90,234],[95,231],[101,232],[106,240],[111,249]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[118,222],[120,234],[127,237],[132,237],[134,234],[132,229],[128,228],[124,228],[119,229],[117,233],[129,252],[141,257]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[159,226],[158,237],[158,247],[158,252],[157,255],[157,251],[157,244],[160,236],[168,231],[176,228]]},{"c":[0.0,0.0,1.0],"o":1.0,"p":[[197,234],[193,246],[193,256],[193,259]]},{"c":[0.0,0.0,1.0],"o":1.0,"p":[[192,203],[193,200]]},{"c":[0.0,0.0,1.0],"o":1.0,"p":[[242,231],[231,235],[224,237],[218,244],[217,252],[217,258],[225,262],[236,262]]},{"c":[0.0,0.0,1.0],"o":1.0,"p":[[279,233],[266,232],[257,238],[253,248],[253,258],[254,264],[267,264],[276,250],[278,244],[279,241],[280,262],[283,270]]},{"c":[0.0,0.0,1.0],"o":1.0,"p":[[305,238],[299,257],[299,265],[302,255],[306,244],[309,239],[313,252],[314,261]]}],[{"c":[1.0,0.0,0.0],"o":1.0,"p":[[62,166],[54,168],[45,171],[41,173],[30,185],[26,195],[24,206],[23,217],[24,228],[27,233],[48,244],[54,246],[73,247],[77,246]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[79,164],[82,176],[82,191],[82,202],[82,214],[82,226],[82,232],[81,235],[81,232],[82,222],[88,212],[96,205],[102,200],[105,198],[109,207],[111,223],[111,233],[113,238]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[136,202],[134,211],[134,219],[134,223],[134,230],[134,233]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[133,185]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[157,204],[158,214],[158,222],[158,229],[158,233],[158,228],[160,220],[163,215],[165,211],[168,208],[171,205],[174,205],[176,226],[177,232],[178,243]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[196,211],[202,216],[212,214],[215,212],[219,205],[220,198],[214,195],[207,196],[199,204],[197,208],[194,212],[191,231],[200,240],[216,241],[222,240]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[233,239],[241,241],[250,239],[255,234],[256,231],[250,223],[246,221],[243,219],[243,215],[243,212],[245,209],[258,201]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[278,220],[289,224],[298,223],[302,220],[304,216],[303,211],[296,210],[287,209],[282,209],[276,214],[273,223],[271,237],[275,245],[282,248],[291,249],[301,249],[305,247]]}],[{"c":[0.0,1.0,0.0],"o":1.0,"p":[[37,169],[37,177],[37,194],[38,203],[39,224],[40,239],[40,248]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[16,166],[22,168],[43,168],[53,167],[59,166]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[14,249],[25,250],[48,247],[63,243]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[75,180],[77,196],[77,212],[77,219],[77,230]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[55,200],[64,201],[79,200],[97,198]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[117,223],[114,215],[107,215],[101,218],[98,223],[96,233],[99,235],[106,236],[114,231],[116,225],[117,222],[123,235],[130,240],[134,241]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[152,164],[153,179],[153,194],[153,203],[153,232],[153,238],[153,242]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[186,207],[186,215],[186,223],[186,229],[187,232]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[184,181],[187,183]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[239,211],[227,210],[218,211],[211,217],[209,221],[209,228],[214,233],[217,234],[225,230],[229,220],[230,216],[232,211],[234,216],[235,229],[240,240],[245,242]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[266,211],[266,214],[266,225],[266,229],[266,234],[268,225],[272,218],[277,212],[283,211],[291,212],[294,215],[296,219],[298,225],[299,233],[299,245],[299,250]]}],[{"c":[1.0,0.0,0.0],"o":1.0,"p":[[43,164],[43,172],[43,186],[43,201],[43,217],[43,234],[42,252],[41,261]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[21,161],[28,161],[42,161],[53,161],[63,160]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[27,270],[30,271],[46,271],[54,269],[59,268],[64,267],[67,264]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[81,231],[83,245],[83,256],[83,261],[82,267],[82,259],[84,247],[89,239],[93,235],[97,234],[100,235],[103,244],[104,250],[105,256],[106,262],[107,268],[109,276]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[154,243],[141,234],[133,234],[129,235],[121,242],[116,252],[115,263],[115,267],[116,270],[123,273],[128,274],[132,273],[145,236],[147,227],[148,219],[149,210],[149,202],[149,170],[149,167],[144,182],[144,203],[144,221],[145,237],[146,252],[148,262],[152,271],[157,276],[163,277]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[186,235],[186,242],[186,256],[186,268],[186,277],[186,282]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[185,208]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[240,246],[227,246],[221,250],[218,254],[214,266],[214,275],[217,280],[222,281],[227,281],[232,274],[237,256],[238,250],[239,247],[240,243],[240,258],[242,271],[245,280],[252,282]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[274,243],[272,250],[272,260],[272,268],[272,274],[271,278],[271,275],[272,269],[273,265],[277,257],[280,253],[287,246],[292,243],[296,242],[299,245],[301,255],[305,284],[306,289]]}],[{"c":[0.0,1.0,0.0],"o":1.0,"p":[[28,162],[23,174],[23,183],[23,208],[23,241],[23,249],[23,254]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[22,161],[22,168],[23,180],[26,187],[28,192],[37,202],[41,203],[45,198],[46,194],[49,189],[51,184],[54,178],[56,171],[60,160],[62,156],[64,190],[65,216],[65,239],[65,243]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[83,211],[97,216],[106,215],[111,210],[114,205],[114,201],[107,199],[97,199],[88,202],[81,214],[81,220],[81,225],[82,231],[85,236],[97,243],[107,246],[115,247]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[161,203],[155,209],[148,220],[145,224],[135,240],[131,244]]},{"c":[0.0,1.0,0.0],"o":1.0,"p":[[130,205],[135,211],[139,228],[143,236],[147,242],[149,245],[152,248],[156,249]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[184,205],[183,214],[183,229],[183,242],[183,250]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[177,177],[180,180]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[233,209],[224,212],[213,217],[204,225],[199,235],[201,246],[218,251],[226,251]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[256,218],[245,219],[237,225],[235,236],[237,248],[244,251],[251,250],[256,238],[257,232],[257,228],[259,234],[261,249],[263,255],[266,258]]},{"c":[1.0,0.0,0.0],"o":1.0,"p":[[287,213],[286,223],[286,238],[286,248],[286,254],[287,245],[290,237],[293,233],[295,229],[297,225],[301,220],[305,216],[313,242],[313,248],[313,254],[314,259],[315,262]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[65,120],[66,129],[66,155],[66,188],[66,208],[66,214]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[66,124],[67,130],[72,142],[79,150],[87,153],[98,143],[102,129],[104,119],[104,135],[104,147],[104,158],[104,197],[104,205]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[140,158],[140,170],[141,181],[142,189]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[134,140],[137,141]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[190,169],[179,168],[170,171],[163,187],[163,197],[173,200],[181,194],[185,178],[186,157],[186,148],[186,139],[184,127],[186,163],[194,188],[196,193]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[232,173],[220,166],[213,167],[208,171],[206,176],[208,196],[213,197],[227,187],[231,151],[232,132],[232,124],[232,130],[232,145],[236,182],[243,206],[247,209]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[258,120],[257,146],[257,164],[257,181],[257,204],[258,207]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[274,176],[284,182],[293,181],[300,173],[301,162],[294,158],[276,180],[289,205],[300,207]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[75,256],[76,265],[76,297],[76,313],[76,345],[76,349]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[69,257],[78,258],[108,258],[133,256],[138,256]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[81,306],[91,304],[113,303],[131,301]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[71,363],[76,364],[95,363],[112,360],[122,358],[127,358]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[178,320],[168,316],[158,318],[149,328],[147,344],[148,350],[161,351],[168,344],[171,340],[173,336],[176,322],[176,326],[179,341],[181,345],[187,349],[190,349]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[208,355],[214,356],[223,353],[226,347],[212,328],[208,325],[212,321],[225,316],[230,314]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[258,263],[260,273],[260,304],[261,332],[262,351]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[248,291],[274,292],[293,290],[299,290]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[90,173],[80,167],[71,167],[62,169],[54,173],[49,178],[45,186],[45,191],[45,194],[47,198],[77,208],[84,214],[87,218],[90,223],[92,231],[93,244],[89,252],[81,255],[73,257],[69,257],[63,257],[58,257],[45,254]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[113,220],[109,229],[109,239],[109,243],[116,250],[120,252],[125,252],[128,252],[137,236],[138,228],[139,225],[140,222]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[163,254],[177,252],[181,251],[183,246],[179,242],[167,233],[162,227],[160,224],[164,220],[171,218],[175,217]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[211,155],[210,164],[210,181],[210,190],[210,200],[208,231],[207,241],[206,245],[205,250],[205,241],[207,236],[214,225],[217,222],[228,215],[232,216],[237,228],[239,246],[239,252],[239,255],[240,258]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[278,220],[275,232],[275,243],[275,247],[275,255]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[280,192]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[64,166],[63,177],[63,199],[63,225],[62,245],[61,262],[60,265]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[21,177],[26,175],[53,174],[81,171],[103,165]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[119,154],[116,168],[116,188],[116,199],[115,224],[112,241],[112,248],[113,237],[117,227],[127,216],[132,212],[136,212],[141,213],[146,222],[150,246],[153,253]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[201,227],[191,214],[182,214],[174,216],[171,220],[170,226],[174,246],[183,247],[190,243],[197,232],[199,222],[199,237],[200,245],[206,260],[211,260]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[243,225],[240,237],[240,252],[240,256],[240,259]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[239,194],[242,196]]}]]},{"name":"Setas (difícil)","drawings":[[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[157,230],[154,221],[154,210],[154,193],[154,167],[154,152],[156,137],[158,122],[160,106],[162,93],[163,82],[163,70],[163,58],[163,55],[158,55]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[161,38],[156,43],[152,60],[144,77],[139,87],[137,90],[138,82],[147,70],[154,57],[161,42],[166,31],[169,26],[171,37],[176,57],[181,76],[184,87],[187,93],[187,98]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[139,235],[146,237],[159,237],[170,237],[184,237],[200,236],[208,235],[217,235],[226,235],[232,235],[236,235],[241,235],[246,235],[255,235],[260,235],[265,235],[269,235],[273,235],[276,235],[280,235],[284,237]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[238,207],[246,208],[258,214],[272,221],[284,226],[292,228],[296,230],[299,231],[302,231],[298,237],[283,245],[268,253],[258,258],[252,262],[249,264],[246,266]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[151,215],[149,218]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[150,193],[150,196],[150,208],[150,226],[149,241],[149,257],[149,273],[149,288],[149,307],[149,322],[150,342],[151,354],[151,364],[151,369],[151,372],[150,375],[149,378]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[128,322],[127,334],[133,360],[142,383],[146,393],[149,397],[152,395],[154,386],[162,358],[171,336],[178,320],[182,311],[180,319]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[171,223],[156,223],[145,223],[140,223],[134,223],[105,223],[91,223],[75,222],[52,222],[39,222],[31,222],[25,221],[23,225]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[81,197],[69,201],[48,208],[29,217],[21,222],[18,225],[20,228],[38,236],[54,244],[66,249],[77,252],[81,252]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[151,204],[161,192],[169,179],[179,164],[188,151],[198,137],[211,123],[219,117],[238,97],[251,81],[263,65],[266,59],[272,50],[275,45]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[275,42],[260,50],[248,56],[234,65],[223,73],[215,80],[211,84]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[287,34],[286,46],[284,61],[281,76],[279,88],[278,96],[277,101],[275,105],[275,109],[275,114],[275,119]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[150,236],[162,246],[171,259],[182,273],[191,286],[200,297],[209,305],[219,313],[228,321],[236,329],[246,342],[257,357],[262,362],[265,364],[268,367],[271,370],[275,373],[278,376]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[266,315],[268,327],[274,346],[280,360],[286,367],[289,370],[291,373],[281,376],[263,376],[246,373],[232,370],[224,368],[221,366],[218,364]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[171,227],[159,239],[150,250],[140,262],[132,272],[125,281],[117,291],[108,302],[101,311],[94,318],[87,326],[81,332],[75,339],[68,345],[60,353],[56,359],[52,367],[49,371],[47,375],[41,380],[37,384]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[64,330],[59,329],[58,335],[53,346],[44,362],[38,374],[35,381],[31,389],[28,394],[26,398],[30,396],[51,384],[65,376],[71,372],[82,366],[89,360],[95,355],[99,353],[103,352]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[54,67],[68,83],[80,97],[92,112],[104,127],[116,140],[128,155],[144,172],[161,190],[183,216],[193,228],[197,232],[194,229]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[41,69],[45,85],[48,102],[52,118],[55,130],[56,135],[54,126],[48,109],[41,81],[38,63],[36,50],[35,47],[45,56],[66,66],[87,74],[98,79],[105,82]]}]]},{"name":"Cara ou Coroa 3x (difícil)","drawings":[[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[59,194],[59,210],[59,227],[59,249],[61,266],[61,277],[58,281]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[18,198],[31,193],[45,192],[64,191],[86,189],[97,187]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[145,201],[147,209],[146,225],[144,243],[143,250],[143,259],[141,262]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[107,194],[116,194],[144,193],[170,190],[190,186]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[225,184],[226,189],[226,209],[224,233],[223,249],[223,261],[225,266]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[269,181],[267,192],[266,208],[264,229],[262,247],[262,260],[261,268]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[223,225],[232,222],[244,221],[254,219],[258,217]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[76,182],[77,187],[77,209],[76,223],[76,249],[76,272],[75,275],[70,277]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[30,187],[52,184],[77,183],[99,181],[109,179]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[138,180],[135,185],[135,204],[135,229],[135,250],[135,264],[137,270]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[172,180],[172,187],[172,209],[171,236],[171,254],[171,266],[171,272]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[138,226],[143,227],[160,227],[177,227],[184,225]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[233,189],[233,198],[233,225],[233,251],[233,268],[232,279]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[199,192],[206,192],[224,191],[248,188],[268,185],[275,182]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[71,178],[69,189],[69,209],[68,233],[67,251],[67,262],[67,265]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[28,174],[35,171],[56,171],[76,170],[86,169],[96,167],[100,163]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[138,168],[139,178],[139,199],[139,226],[139,246],[140,256],[141,261],[141,264]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[180,169],[184,173],[184,194],[182,219],[181,233],[181,239],[181,253],[181,250]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[128,215],[132,215],[154,214],[172,212],[183,208],[187,203]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[238,165],[239,170],[239,190],[239,220],[239,236],[238,255],[238,262],[242,262],[245,253]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[279,162],[282,168],[283,192],[283,221],[283,242],[283,251]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[237,206],[244,208],[265,208],[277,206],[282,205],[286,204]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[37,177],[38,194],[38,226],[38,239],[38,260],[40,265]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[81,173],[82,179],[82,210],[81,238],[81,252],[79,257]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[38,211],[44,211],[62,211],[79,210],[96,208]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[154,179],[154,190],[153,213],[152,232],[150,246],[150,255]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[122,178],[137,175],[154,174],[177,172],[191,172],[194,172]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[253,192],[255,210],[255,228],[255,241],[255,249]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[219,181],[225,180],[258,179],[287,179],[304,178],[309,177]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[45,178],[44,185],[44,203],[44,215],[44,226],[45,261],[45,275]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[86,178],[88,183],[88,200],[88,219],[88,238],[88,253],[88,263],[88,266]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[39,227],[44,224],[60,222],[77,219],[86,216],[87,211]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[149,184],[151,188],[151,204],[150,225],[150,244],[150,250],[150,257],[151,250]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[117,184],[127,180],[150,177],[171,174],[186,172],[196,170]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[218,174],[220,182],[220,199],[220,222],[220,241],[220,255],[221,260]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[258,173],[258,183],[258,199],[258,219],[258,237],[260,249],[262,254]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[222,217],[233,216],[249,216],[260,215],[266,215]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[49,184],[48,205],[48,233],[47,256],[46,274],[47,279]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[86,179],[84,194],[83,220],[82,244],[81,260],[80,270]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[39,229],[56,230],[70,230],[80,230],[83,228]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[133,185],[133,194],[133,215],[132,240],[132,254],[132,265],[132,274]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[173,182],[176,195],[176,225],[175,252],[175,267],[175,274],[172,275]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[130,227],[141,225],[150,225],[164,224],[179,223],[185,221],[188,220]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[250,193],[255,201],[255,228],[255,253],[255,268]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[211,196],[212,200],[237,200],[265,199],[288,196],[299,194],[302,193]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[43,175],[46,176],[46,206],[46,223],[49,260],[51,270]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[87,169],[87,178],[87,207],[87,234],[87,248],[88,256]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[43,217],[53,215],[68,215],[83,215],[91,214],[98,212]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[137,176],[138,184],[138,213],[138,239],[138,254],[138,266]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[187,167],[188,175],[188,198],[187,230],[186,252],[185,259]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[136,218],[150,217],[163,217],[178,216],[190,215],[193,215]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[237,166],[240,169],[240,200],[239,230],[239,252],[239,271],[240,274]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[285,161],[276,191],[274,226],[273,248],[273,258],[274,249]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[243,217],[246,218],[261,218],[276,216],[285,214]]}],[{"c":[0.0,0.0,0.0],"o":1.0,"p":[[61,173],[64,176],[64,200],[63,231],[63,258],[61,277],[59,282]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[27,173],[40,171],[65,171],[81,170],[95,170],[102,170]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[166,182],[166,191],[166,213],[165,240],[164,261],[163,267]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[128,180],[138,177],[149,177],[166,176],[185,174],[195,174],[199,173],[202,173]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[256,182],[258,194],[258,224],[257,251],[256,261],[257,271]]},{"c":[0.0,0.0,0.0],"o":1.0,"p":[[218,177],[231,178],[252,178],[275,178],[298,178],[304,178],[309,177]]}]]}];
+</script>
+<script>
+
+/* ================= iForce 1.1 (Doodle) — faithful recreation ================= */
+var $ = function(id){ return document.getElementById(id); };
+var stage = $("stage");
+var H = 480;                 /* stage height in design units (320 wide) */
+var SCALE = 1;
+var SAT = 0, SAB = 0;        /* safe-area insets in design units */
+function layout(){
+  var vw = window.innerWidth, vh = window.innerHeight;
+  var probe = getComputedStyle($("safeprobe"));
+  var satPx = parseFloat(probe.paddingTop) || 0;
+  var sabPx = parseFloat(probe.paddingBottom) || 0;
+  SCALE = Math.min(vw/320, 460/320);
+  if (vh/SCALE >= 480){
+    /* tall enough (the iPhone 16e case, 390x844): the stage fills the whole
+       screen edge to edge; notch/home-indicator/Muse tab bar become
+       inner padding so backgrounds run behind them, controls stay clear */
+    H = vh/SCALE;
+    SAT = satPx/SCALE; SAB = sabPx/SCALE;
+    stage.style.height = H + "px";
+    stage.style.transform = "translate(" + ((vw-320*SCALE)/2) + "px,0px) scale(" + SCALE + ")";
+  } else {
+    /* landscape/desktop-short: fit the original 320x480 stage centred */
+    SCALE = Math.min(vw/320, vh/480, 460/320);
+    H = 480; SAT = 0; SAB = 0;
+    stage.style.height = H + "px";
+    stage.style.transform = "translate(" + ((vw-320*SCALE)/2) + "px," + ((vh-H*SCALE)/2) + "px) scale(" + SCALE + ")";
+  }
+  stage.style.setProperty("--sat", SAT + "px");
+  stage.style.setProperty("--sab", SAB + "px");
+  sizeCanvases();
+  layoutSpringboard();
+  if (typeof S !== "undefined" && S.view === "editor") renderEditor();
+}
+window.addEventListener("resize", layout);
+window.addEventListener("orientationchange", function(){ setTimeout(layout, 60); });
+
+/* ---------- persistence ---------- */
+function store(key, val){ try{ localStorage.setItem("iforce."+key, JSON.stringify(val)); }catch(e){} }
+function read(key, dflt){ try{ var v = localStorage.getItem("iforce."+key); return v==null? dflt : JSON.parse(v); }catch(e){ return dflt; } }
+var uidSeq = read("uid", 1000);
+function uid(){ uidSeq++; store("uid", uidSeq); return "p"+uidSeq; }
+
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function emptyDrawings(){ var a=[]; for(var i=0;i<8;i++) a.push([]); return a; }
+function normalizePreset(p){
+  if (p.type === "folder") return {type:"folder", id:p.id||uid(), name:p.name||"Nova Pasta", items:(p.items||[]).map(normalizePreset)};
+  var d = emptyDrawings();
+  (p.drawings||[]).forEach(function(dr,i){ if(i<8) d[i] = clone(dr||[]); });
+  return {type:"preset", id:p.id||uid(), name:p.name||"Nova Predefinição", drawings:d};
+}
+var S = {
+  view: "doodle",
+  presets: null,
+  folderPath: [],            /* array of folder ids */
+  editing: false,
+  doodles: read("doodles", []),
+  sortByName: read("sortByName", true),
+  reflippable: read("reflippable", true),
+  neverHint: read("neverHint", false),
+  hasShownSettings: read("hasShownSettings", false),
+  instructionPage: read("instructionPage", 0),
+  sbImages: read("sbImages", [null,null]),
+  sbDoodlePos: read("sbDoodlePos", {x:333/390, y:402/844}),
+  drawing: [],               /* current doodle strokes, coords in 320 x frameH */
+  frameH: 436,
+  color: [0,0,0],
+  armedId: null,
+  prediction: -1,
+  locked: false,
+  madePrediction: false,
+  sbMode: null,              /* 'fake' | 'flipnswipe' | 'exit' */
+  sbPage: 0,
+  editorPresetId: null,
+  editorSpringboard: read("editorSpringboard", false),
+  slotIndex: -1,
+  slotDrawing: [],
+  hintShown: false
+};
+var savedPresets = read("presets", null);
+S.presets = (savedPresets && savedPresets.length!==undefined ? savedPresets : clone(DEFAULT_PRESETS)).map(normalizePreset);
+/* migrate the original English preset names to pt-BR (drawings untouched) */
+var PRESET_NAME_PT = {"1 to 4 (easy)":"1 a 4 (fácil)","1 to 8 (inter)":"1 a 8 (médio)",
+  "ESP Symbols (inter)":"Símbolos ESP (médio)","Money (inter)":"Dinheiro (médio)",
+  "Foods (hard)":"Comidas (difícil)","Arrows (hard)":"Setas (difícil)",
+  "Heads or Tails 3x (hard)":"Cara ou Coroa 3x (difícil)",
+  "New Preset":"Nova Predefinição","New Folder":"Nova Pasta"};
+(function migrateNames(list){
+  list.forEach(function(it){
+    if (PRESET_NAME_PT[it.name]) it.name = PRESET_NAME_PT[it.name];
+    if (it.type === "folder") migrateNames(it.items);
+  });
+})(S.presets);
+function savePresets(){ store("presets", S.presets); }
+function saveDoodles(){ store("doodles", S.doodles); }
+function findPreset(id, list){
+  list = list || S.presets;
+  for (var i=0;i<list.length;i++){
+    if (list[i].id === id) return list[i];
+    if (list[i].type === "folder"){ var f = findPreset(id, list[i].items); if (f) return f; }
+  }
+  return null;
+}
+function currentList(){
+  var list = S.presets;
+  for (var i=0;i<S.folderPath.length;i++){
+    var f = null;
+    for (var j=0;j<list.length;j++) if (list[j].id === S.folderPath[i]) f = list[j];
+    if (!f) { S.folderPath = S.folderPath.slice(0,i); break; }
+    list = f.items;
+  }
+  return list;
+}
+function currentFolder(){
+  if (!S.folderPath.length) return null;
+  return findPreset(S.folderPath[S.folderPath.length-1]);
+}
+
+/* ---------- stroke rendering ---------- */
+function strokePath(ctx, pts){
+  if (!pts.length) return;
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  if (pts.length === 1){ ctx.lineTo(pts[0][0]+0.01, pts[0][1]+0.01); }
+  for (var i=1;i<pts.length-1;i++){
+    var mx = (pts[i][0]+pts[i+1][0])/2, my = (pts[i][1]+pts[i+1][1])/2;
+    ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+  }
+  if (pts.length > 1) ctx.lineTo(pts[pts.length-1][0], pts[pts.length-1][1]);
+  ctx.stroke();
+}
+function drawStrokes(ctx, strokes, sx, sy, ox, oy, lineW){
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  strokes.forEach(function(st){
+    var c = st.c || [0,0,0];
+    ctx.strokeStyle = "rgba(" + Math.round(c[0]*255) + "," + Math.round(c[1]*255) + "," + Math.round(c[2]*255) + "," + (st.o==null?1:st.o) + ")";
+    ctx.lineWidth = lineW;
+    ctx.save(); ctx.translate(ox, oy); ctx.scale(sx, sy);
+    strokePath(ctx, st.p);
+    ctx.restore();
+  });
+}
+function thumbCanvas(strokes, w, h, frameH){
+  var cv = document.createElement("canvas");
+  cv.width = w*3; cv.height = h*3; cv.className = "thumb";
+  cv.style.width = w+"px"; cv.style.height = h+"px";
+  var ctx = cv.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0,0,cv.width,cv.height);
+  drawStrokes(ctx, strokes, cv.width/320, cv.height/(frameH||436), 0, 0, 16);
+  return cv;
+}
+
+/* ---------- main paint canvas ---------- */
+var paint = $("paint"), pctx = paint.getContext("2d");
+var slotPaint = $("slot-paint"), sctx = slotPaint.getContext("2d");
+function canvasH(){ return H - 44 - SAB; }
+function frameOffsetY(){ return Math.max(0, (canvasH() - 436)/2); }
+function sizeCanvases(){
+  [paint, slotPaint].forEach(function(cv){
+    var h = canvasH();
+    if (cv.width !== 960 || cv.height !== h*3){ cv.width = 960; cv.height = h*3; }
+    cv.style.height = h + "px";
+  });
+  renderPaint(); renderSlot();
+}
+function renderPaint(){
+  pctx.setTransform(1,0,0,1,0,0);
+  pctx.fillStyle = "#fff"; pctx.fillRect(0,0,paint.width,paint.height);
+  drawStrokes(pctx, S.drawing, 3, 3, 0, 0, 3.6);
+}
+function renderSlot(){
+  sctx.setTransform(1,0,0,1,0,0);
+  sctx.fillStyle = "#fff"; sctx.fillRect(0,0,slotPaint.width,slotPaint.height);
+  drawStrokes(sctx, S.slotDrawing, 3, 3, 0, frameOffsetY()*3, 3.6);
+}
+function persistLastDrawing(){
+  store("lastDrawing", {strokes:S.drawing, frameH:canvasH()});
+}
+function restoreLastDrawing(){
+  var last = read("lastDrawing", null);
+  if (last && last.strokes){
+    var dy = (canvasH() - (last.frameH||436))/2;
+    S.drawing = clone(last.strokes).map(function(st){
+      st.p = st.p.map(function(p){ return [p[0], p[1]+dy]; }); return st;
+    });
+  }
+}
+
+/* ---------- palettes ---------- */
+var COLORS = [
+  {name:"Preto", img:"Black.png", rgb:[0,0,0]},
+  {name:"Amarelo", img:"Yellow.png", rgb:[1,1,0]},
+  {name:"Verde", img:"Green.png", rgb:[0,1,0]},
+  {name:"Vermelho", img:"Red.png", rgb:[1,0,0]},
+  {name:"Azul", img:"Blue.png", rgb:[0,0,1]}
+];
+function buildPalette(el, onPick){
+  el.innerHTML = "";
+  COLORS.forEach(function(c, i){
+    var b = document.createElement("button");
+    b.setAttribute("aria-label", c.name);
+    b.innerHTML = '<img src="assets/'+c.img+'" alt="">';
+    if (i === 0) b.className = "sel";
+    b.addEventListener("click", function(){
+      el.querySelectorAll("button").forEach(function(x){ x.classList.remove("sel"); });
+      b.classList.add("sel");
+      S.color = c.rgb.slice();
+      if (onPick) onPick(c);
+    });
+    el.appendChild(b);
+  });
+}
+buildPalette($("palette"));
+buildPalette($("slot-palette"));
+
+/* ---------- view switching ---------- */
+var VIEWS = ["doodle","presets","settings","instructions","videos","editor","slot","load","save","springboard"];
+function show(view, anim){
+  VIEWS.forEach(function(v){
+    var el = $("view-"+v);
+    if (v === view){
+      el.classList.add("on");
+      if (anim === "down"){ el.style.transform = "translateY(-100%)"; requestAnimationFrame(function(){ requestAnimationFrame(function(){ el.classList.add("slide"); el.style.transform = "translateY(0)"; }); }); }
+      else if (anim === "up"){ el.style.transform = "translateY(100%)"; requestAnimationFrame(function(){ requestAnimationFrame(function(){ el.classList.add("slide"); el.style.transform = "translateY(0)"; }); }); }
+      else if (anim === "push"){ el.style.transform = "translateX(100%)"; requestAnimationFrame(function(){ requestAnimationFrame(function(){ el.classList.add("slide"); el.style.transform = "translateX(0)"; }); }); }
+      else if (anim === "pop"){ el.style.transform = "translateX(-30%)"; requestAnimationFrame(function(){ requestAnimationFrame(function(){ el.classList.add("slide"); el.style.transform = "translateX(0)"; }); }); }
+      else if (anim === "zoom"){ el.style.transform = "scale(.55)"; el.style.opacity = "0"; requestAnimationFrame(function(){ requestAnimationFrame(function(){ el.classList.add("slide"); el.style.transition = "transform .3s ease,opacity .3s ease"; el.style.transform = "scale(1)"; el.style.opacity = "1"; }); }); }
+      else { el.style.transform = ""; el.style.opacity = ""; }
+    } else {
+      el.classList.remove("on","slide"); el.style.transform = ""; el.style.opacity = ""; el.style.transition = "";
+    }
+  });
+  S.view = view;
+  if (view === "doodle") renderPaint();
+  if (view === "slot") renderSlot();
+}
+
+/* ---------- action sheet and dialog box, iPhoneOS 3 style ---------- */
+function actionSheet(buttons){
+  var sheet = $("sheet"), box = sheet.querySelector(".box");
+  box.innerHTML = "";
+  buttons.forEach(function(b){
+    var btn = document.createElement("button");
+    btn.className = "sbtn" + (b.cls ? " "+b.cls : "");
+    btn.textContent = b.label;
+    btn.addEventListener("click", function(){ closeSheet(); if (b.fn) b.fn(); });
+    box.appendChild(btn);
+  });
+  sheet.classList.add("on");
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){ sheet.classList.add("on"); box.style.transform = "translateY(0)"; }); });
+  sheet.querySelector(".dim").onclick = closeSheet;
+}
+function closeSheet(){
+  var sheet = $("sheet");
+  sheet.querySelector(".box").style.transform = "";
+  setTimeout(function(){ sheet.classList.remove("on"); }, 240);
+}
+function showIosBox(title, msg, buttons, inputVal){
+  var al = $("iosbox");
+  al.querySelector("h3").textContent = title || "";
+  al.querySelector("p").textContent = msg || "";
+  al.querySelector("p").style.display = msg ? "" : "none";
+  var inp = al.querySelector("input");
+  if (inputVal !== undefined){ inp.style.display = ""; inp.value = inputVal; }
+  else inp.style.display = "none";
+  var btns = al.querySelector(".abtns"); btns.innerHTML = "";
+  buttons.forEach(function(b){
+    var btn = document.createElement("button");
+    btn.textContent = b.label;
+    btn.addEventListener("click", function(){
+      al.classList.remove("on");
+      if (b.fn) b.fn(inp.value);
+    });
+    btns.appendChild(btn);
+  });
+  al.classList.add("on");
+  if (inputVal !== undefined) setTimeout(function(){ inp.focus(); inp.select(); }, 60);
+}
+
+/* ---------- drawing input (1 finger) + secret swipes (2/3 fingers) ---------- */
+function stagePoint(e){
+  var r = stage.getBoundingClientRect();
+  return [ (e.clientX - r.left)/SCALE, (e.clientY - r.top)/SCALE ];
+}
+function makePainter(cv, getStrokes, setStrokes, render, opts){
+  opts = opts || {};
+  var pointers = new Map();
+  var cur = null, gesture = null, gestureFired = false;
+  cv.addEventListener("pointerdown", function(e){
+    e.preventDefault();
+    try{ cv.setPointerCapture(e.pointerId); }catch(err){}
+    var p = stagePoint(e);
+    pointers.set(e.pointerId, p);
+    if (pointers.size === 1){
+      gestureFired = false;
+      var pt = opts.map ? opts.map(p) : p;
+      if (pt){
+        cur = {c:S.color.slice(), o:1, p:[pt]};
+        getStrokes().push(cur);
+        render();
+      }
+    } else {
+      /* second/third finger: cancel the stroke, start secret-swipe tracking */
+      if (cur){
+        var arr = getStrokes();
+        var ix = arr.indexOf(cur); if (ix >= 0) arr.splice(ix,1);
+        cur = null; render();
+      }
+      var pts = Array.from(pointers.values());
+      gesture = { n: pointers.size, y0: pts.reduce(function(a,q){return a+q[1];},0)/pts.length };
+    }
+  });
+  cv.addEventListener("pointermove", function(e){
+    if (!pointers.has(e.pointerId)) return;
+    var p = stagePoint(e);
+    pointers.set(e.pointerId, p);
+    if (pointers.size >= 2 && gesture && !gestureFired){
+      var pts = Array.from(pointers.values());
+      var cy = pts.reduce(function(a,q){return a+q[1];},0)/pts.length;
+      if (cy - gesture.y0 > 28){
+        gestureFired = true;
+        if (opts.onSecretSwipe) opts.onSecretSwipe(Math.min(3, pointers.size));
+      }
+      return;
+    }
+    if (cur && pointers.size === 1){
+      var pt = opts.map ? opts.map(p) : p;
+      if (!pt) return;
+      var last = cur.p[cur.p.length-1];
+      if (Math.hypot(pt[0]-last[0], pt[1]-last[1]) >= 1.6){
+        cur.p.push(pt); render();
+      }
+    }
+  });
+  function end(e){
+    pointers.delete(e.pointerId);
+    if (pointers.size === 0){
+      if (cur && cur.p.length === 1) cur.p.push([cur.p[0][0]+0.01, cur.p[0][1]+0.01]);
+      cur = null; gesture = null;
+      render();
+      if (opts.onStrokeEnd) opts.onStrokeEnd();
+    }
+  }
+  cv.addEventListener("pointerup", end);
+  cv.addEventListener("pointercancel", end);
+}
+makePainter(paint,
+  function(){ return S.drawing; },
+  function(v){ S.drawing = v; },
+  renderPaint,
+  { onSecretSwipe: secretSwipe, onStrokeEnd: persistLastDrawing });
+makePainter(slotPaint,
+  function(){ return S.slotDrawing; },
+  function(v){ S.slotDrawing = v; },
+  renderSlot,
+  { map: function(p){
+      var y = p[1] - frameOffsetY();
+      if (y < -30 || y > 466) return null;
+      return [Math.max(0,Math.min(320,p[0])), Math.max(0,Math.min(436,y))];
+    } });
+
+function secretSwipe(n){
+  if (S.view !== "doodle") return;
+  hideHint();
+  if (n === 2){
+    renderPresets();
+    show("presets", "down");
+    maybeShowInfoTip();
+  } else if (n >= 3){
+    if (S.locked) return;
+    enterSpringboard("fake");
+  }
+}
+
+/* ---------- doodle toolbar ---------- */
+$("btn-undo").addEventListener("click", function(){
+  S.drawing.pop(); renderPaint(); persistLastDrawing();
+});
+$("btn-trash").addEventListener("click", function(){
+  actionSheet([
+    {label:"Apagar Desenho", cls:"destructive", fn:function(){ S.drawing = []; renderPaint(); persistLastDrawing(); }},
+    {label:"Cancelar", cls:"cancel"}
+  ]);
+});
+$("btn-organize").addEventListener("click", function(){ $("organize").classList.add("on"); });
+function closeOrganize(){ $("organize").classList.remove("on"); }
+$("btn-organize-cancel").addEventListener("click", closeOrganize);
+$("organize-dim").addEventListener("click", closeOrganize);
+$("btn-load").addEventListener("click", function(){ closeOrganize(); renderLoad(); show("load","up"); });
+$("btn-save").addEventListener("click", function(){
+  closeOrganize();
+  var cv = $("save-thumb"), ctx = cv.getContext("2d");
+  var tw = 248, th = tw*canvasH()/320;
+  var maxTh = H - 44 - SAT - 96 - SAB;
+  if (th > maxTh){ th = Math.max(160, maxTh); tw = th*320/canvasH(); }
+  cv.width = Math.round(tw*3); cv.height = Math.round(th*3);
+  cv.style.width = tw + "px"; cv.style.height = th + "px";
+  ctx.fillStyle = "#fff"; ctx.fillRect(0,0,cv.width,cv.height);
+  drawStrokes(ctx, S.drawing, cv.width/320, cv.height/canvasH(), 0, 0, 3.6);
+  $("save-name").value = "";
+  show("save","up");
+  setTimeout(function(){ $("save-name").focus(); }, 350);
+});
+$("btn-save-cancel").addEventListener("click", function(){ show("doodle"); });
+$("save-name").addEventListener("keydown", function(e){
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  var name = $("save-name").value.trim();
+  if (!name) return;
+  if (S.doodles.some(function(d){ return d.name === name; })){
+    showIosBox("O arquivo já existe.", "", [{label:"OK"}]);
+    return;
+  }
+  S.doodles.push({name:name, date:Date.now(), frameH:canvasH(), strokes:clone(S.drawing)});
+  saveDoodles();
+  $("save-name").blur();
+  show("doodle");
+});
+
+/* ---------- load list ---------- */
+function fmtDate(t){
+  var d = new Date(t);
+  return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+String(d.getFullYear()).slice(2);
+}
+function fmtTime(t){
+  var d = new Date(t);
+  return String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0");
+}
+function renderLoad(){
+  $("sort-img").src = S.sortByName ? "assets/SortByName.png" : "assets/SortByDate.png";
+  var list = $("load-list"); list.innerHTML = "";
+  var items = S.doodles.slice().sort(function(a,b){
+    return S.sortByName ? a.name.localeCompare(b.name) : b.date - a.date;
+  });
+  items.forEach(function(d){
+    var row = document.createElement("div"); row.className = "lrow";
+    row.appendChild(thumbCanvas(d.strokes, 32, 32, d.frameH||436));
+    var nm = document.createElement("div"); nm.className = "name"; nm.textContent = d.name;
+    var when = document.createElement("div"); when.className = "when";
+    when.innerHTML = fmtDate(d.date) + "<br>" + fmtTime(d.date);
+    var del = document.createElement("button"); del.className = "delbtn"; del.textContent = "Apagar";
+    del.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      S.doodles = S.doodles.filter(function(x){ return x !== d; });
+      saveDoodles(); renderLoad();
+    });
+    row.appendChild(nm); row.appendChild(when); row.appendChild(del);
+    attachRowSwipe(row, function(){
+      var dy = (canvasH() - (d.frameH||436))/2;
+      S.drawing = clone(d.strokes).map(function(st){
+        st.p = st.p.map(function(p){ return [p[0], p[1]+dy]; }); return st;
+      });
+      renderPaint(); persistLastDrawing();
+      show("doodle");
+    });
+    list.appendChild(row);
+  });
+}
+$("btn-load-cancel").addEventListener("click", function(){ show("doodle"); });
+$("btn-sort").addEventListener("click", function(){
+  S.sortByName = !S.sortByName; store("sortByName", S.sortByName); renderLoad();
+});
+
+/* swipe left/right on a row reveals Delete; tap selects */
+function attachRowSwipe(row, onTap){
+  var x0 = null, y0 = null, moved = false;
+  row.addEventListener("pointerdown", function(e){ x0 = e.clientX; y0 = e.clientY; moved = false; });
+  row.addEventListener("pointermove", function(e){
+    if (x0 == null) return;
+    if (Math.abs(e.clientX-x0) > 34 && Math.abs(e.clientX-x0) > Math.abs(e.clientY-y0)*1.4){
+      moved = true; row.classList.add("showdel");
+    }
+  });
+  row.addEventListener("pointerup", function(e){
+    if (x0 == null) return;
+    var wasDel = row.classList.contains("showdel");
+    if (!moved){
+      if (e.target.closest && e.target.closest(".bluebtn,.minus,.delbtn,.handle")){ x0 = null; return; }
+      if (wasDel) row.classList.remove("showdel");
+      else if (onTap) onTap();
+    }
+    x0 = null;
+  });
+  row.addEventListener("pointercancel", function(){ x0 = null; });
+}
+
+
+/* ---------- presets list ---------- */
+function renderPresets(){
+  var folder = currentFolder();
+  $("presets-title").textContent = folder ? folder.name : "Predefinições";
+  $("btn-none").textContent = folder ? "Predefinições" : "Nenhuma";
+  $("btn-edit").textContent = S.editing ? "Pronto" : "Editar";
+  var wrap = $("presets-list");
+  wrap.classList.toggle("editing", S.editing);
+  wrap.innerHTML = "";
+  var header = document.createElement("div"); header.className = "header";
+  header.innerHTML = "Toque numa predefinição para apresentar.<br>Toque no botão azul para editar.";
+  wrap.appendChild(header);
+  var group = document.createElement("div"); group.className = "group";
+  var list = currentList();
+  list.forEach(function(item, idx){
+    var row = document.createElement("div"); row.className = "row"; row.dataset.id = item.id;
+    var minus = document.createElement("button"); minus.className = "minus"; minus.innerHTML = "<i>−</i>";
+    minus.setAttribute("aria-label","Apagar");
+    minus.addEventListener("click", function(ev){ ev.stopPropagation(); row.classList.toggle("showdel"); });
+    row.appendChild(minus);
+    if (item.type === "folder"){
+      var th = document.createElement("div"); th.className = "thumb";
+      th.innerHTML = '<img src="assets/AddFolder.png" alt="">';
+      row.appendChild(th);
+    } else {
+      row.appendChild(thumbCanvas(item.drawings[0] || [], 32, 32, 436));
+    }
+    var nm = document.createElement("div"); nm.className = "name"; nm.textContent = item.name;
+    row.appendChild(nm);
+    var blue = document.createElement("button"); blue.className = "bluebtn"; blue.innerHTML = "<i>›</i>";
+    blue.setAttribute("aria-label","Editar");
+    blue.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      if (item.type === "folder") renameFolder(item);
+      else openEditor(item.id);
+    });
+    row.appendChild(blue);
+    var handle = document.createElement("div"); handle.className = "handle"; handle.innerHTML = "<i></i>";
+    row.appendChild(handle);
+    var del = document.createElement("button"); del.className = "delbtn"; del.textContent = "Apagar";
+    del.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      var l = currentList(); var ix = l.indexOf(item);
+      if (ix >= 0) l.splice(ix,1);
+      if (S.armedId === item.id) S.armedId = null;
+      savePresets(); renderPresets();
+    });
+    row.appendChild(del);
+    attachRowSwipe(row, function(){
+      if (S.editing) return;
+      row.classList.add("flash");
+      setTimeout(function(){
+        row.classList.remove("flash");
+        if (item.type === "folder"){
+          S.folderPath.push(item.id); renderPresets();
+        } else {
+          armPreset(item.id);
+        }
+      }, 130);
+    });
+    attachDragHandle(row, handle, item);
+    group.appendChild(row);
+  });
+  wrap.appendChild(group);
+}
+function renameFolder(item){
+  showIosBox("Nome da Pasta", "", [
+    {label:"Cancelar"},
+    {label:"OK", fn:function(v){
+      if (v && v.trim()){ item.name = v.trim(); savePresets(); renderPresets(); }
+    }}
+  ], item.name);
+}
+function attachDragHandle(row, handle, item){
+  handle.addEventListener("pointerdown", function(e){
+    if (!S.editing) return;
+    e.preventDefault(); e.stopPropagation();
+    try{ handle.setPointerCapture(e.pointerId); }catch(err){}
+    var list = currentList();
+    var startIdx = list.indexOf(item);
+    var y0 = e.clientY, rowH = 44*SCALE;
+    row.classList.add("dragging");
+    var dropFolder = null, hoverTimer = null;
+    function move(ev){
+      var dy = ev.clientY - y0;
+      row.style.transform = "translateY(" + (dy/SCALE) + "px)";
+      var shift = Math.round(dy/rowH);
+      var target = Math.max(0, Math.min(list.length-1, startIdx + shift));
+      row.dataset.target = target;
+      /* hover over a folder row to drop into it */
+      var el = document.elementFromPoint(ev.clientX, ev.clientY);
+      var overRow = el && el.closest ? el.closest(".row") : null;
+      document.querySelectorAll(".row.droptarget").forEach(function(r){ r.classList.remove("droptarget"); });
+      dropFolder = null;
+      if (overRow && overRow !== row){
+        var overItem = list.filter(function(x){ return x.id === overRow.dataset.id; })[0];
+        if (overItem && overItem.type === "folder" && item.type === "preset"){
+          overRow.classList.add("droptarget"); dropFolder = overItem;
+        }
+      }
+    }
+    function up(ev){
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointercancel", up);
+      row.classList.remove("dragging"); row.style.transform = "";
+      if (dropFolder){
+        var ix = list.indexOf(item); if (ix >= 0) list.splice(ix,1);
+        dropFolder.items.push(item);
+      } else {
+        var target = parseInt(row.dataset.target || startIdx, 10);
+        var ix2 = list.indexOf(item);
+        if (ix2 >= 0 && target !== ix2){ list.splice(ix2,1); list.splice(target,0,item); }
+      }
+      savePresets(); renderPresets();
+    }
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+    handle.addEventListener("pointercancel", up);
+  });
+}
+$("btn-edit").addEventListener("click", function(){ S.editing = !S.editing; renderPresets(); });
+$("btn-none").addEventListener("click", function(){
+  if (S.folderPath.length){ S.folderPath.pop(); S.editing = false; renderPresets(); return; }
+  S.armedId = null; S.prediction = -1; S.locked = false; S.madePrediction = false;
+  show("doodle");
+});
+$("btn-addpreset").addEventListener("click", function(){
+  actionSheet([
+    {label:"Nova Predefinição", fn:function(){
+      var p = {type:"preset", id:uid(), name:"Nova Predefinição", drawings:emptyDrawings()};
+      currentList().push(p); savePresets(); renderPresets(); openEditor(p.id, true);
+    }},
+    {label:"Nova Pasta", fn:function(){
+      var f = {type:"folder", id:uid(), name:"Nova Pasta", items:[]};
+      currentList().push(f); savePresets(); renderPresets(); renameFolder(f);
+    }},
+    {label:"Cancelar", cls:"cancel"}
+  ]);
+});
+$("btn-fakeexit").addEventListener("click", function(){ enterSpringboard("exit"); });
+$("btn-settings").addEventListener("click", function(){
+  $("infotip").classList.remove("on");
+  if (!S.hasShownSettings){ S.hasShownSettings = true; store("hasShownSettings", true); }
+  renderSettings();
+  show("settings","push");
+});
+function maybeShowInfoTip(){
+  if (!S.hasShownSettings) $("infotip").classList.add("on");
+}
+$("infotip").addEventListener("click", function(){ $("infotip").classList.remove("on"); });
+
+/* ---------- arming & prediction ---------- */
+function armPreset(id){
+  S.armedId = id; S.prediction = -1; S.locked = false; S.madePrediction = false;
+  flipReset();
+  requestMotionPermission();
+  show("doodle");
+}
+function armedPreset(){ return S.armedId ? findPreset(S.armedId) : null; }
+function revealPrediction(index){
+  var p = armedPreset(); if (!p) return;
+  S.prediction = index; S.madePrediction = true;
+  var dy = frameOffsetY();
+  S.drawing = clone(p.drawings[index] || []).map(function(st){
+    st.p = st.p.map(function(pt){ return [pt[0], pt[1]+dy]; }); return st;
+  });
+  renderPaint(); persistLastDrawing();
+  if (!S.reflippable) S.locked = true;
+}
+function predictionIndex(dir, slow){
+  var p = armedPreset(); if (!p) return dir;
+  var hasSlow = p.drawings.slice(4).some(function(d){ return d && d.length; });
+  if (slow && hasSlow) return dir + 4;
+  return dir;
+}
+
+/* ---------- preset editor ---------- */
+var FLIP_SLOTS = [ [96,4],[247,134],[96,349],[14,134],[165,4],[247,224],[165,349],[14,224] ]; /* x,y for slots 1..8 */
+/* modern iPhone home-screen geometry (390x844pt): 4 cols x 6 rows,
+   secret zones = cols 3-4, rows 1-4; rows 5-6, search pill and dock inert */
+var SB_COL_X = [57,149,241,333], SB_ROW_Y = [126,218,310,402,494,586];
+var SB_STATUS_FRAC = 54/844, SB_GRID_BOTTOM_FRAC = 640/844;
+function sbZoneIndex(nx, ny){
+  var x = nx*390, y = ny*844;
+  var col = x >= 287 ? 1 : (x >= 195 ? 0 : -1);
+  if (col < 0) return -1;
+  var bands = [[80,172],[172,264],[264,356],[356,448]];
+  for (var r = 0; r < 4; r++)
+    if (y >= bands[r][0] && y < bands[r][1]) return predictionIndex(r, col === 1);
+  return -1;
+}
+function buildEditorSbDiagram(){
+  var availW = 320, availH = H - 44 - SAT - SAB;
+  var phoneH = Math.min(availH, availW*844/390), phoneW = phoneH*390/844;
+  if (phoneW > availW){ phoneW = availW; phoneH = phoneW*844/390; }
+  var px = (availW-phoneW)/2, py = (availH-phoneH)/2, k = phoneW/390;
+  var host = $("editor-sb"); host.innerHTML = "";
+  var phone = document.createElement("div"); phone.className = "sbphone";
+  phone.style.left = px+"px"; phone.style.top = py+"px";
+  phone.style.width = phoneW+"px"; phone.style.height = phoneH+"px";
+  host.appendChild(phone);
+  function el(cls, x, y, w, h, parent){
+    var d = document.createElement("div"); d.className = cls;
+    d.style.left = (x*k)+"px"; d.style.top = (y*k)+"px";
+    if (w != null) d.style.width = (w*k)+"px";
+    if (h != null) d.style.height = (h*k)+"px";
+    (parent || phone).appendChild(d); return d;
+  }
+  var st = el("sbstatus", 0, 12, 390, 30);
+  st.style.fontSize = Math.max(9, 15*k)+"px"; st.style.padding = "0 "+(26*k)+"px";
+  st.innerHTML = "<span>9:41</span>";
+  var c, r;
+  for (r = 0; r < 6; r++) for (c = 0; c < 4; c++){
+    if (c >= 2 && r < 4) continue; /* drawing slots live here */
+    el("sbghost", SB_COL_X[c]-30, SB_ROW_Y[r]-30, 60, 60);
+  }
+  for (r = 0; r < 4; r++)
+    el("sbarrow", 14, SB_ROW_Y[r]-22, 241-14+30, 44);
+  for (var i = 0; i < 8; i++){
+    var col = i < 4 ? 2 : 3, row = i % 4;
+    var num = el("sbnum", SB_COL_X[col], SB_ROW_Y[row]+32, null, null);
+    num.textContent = String(i+1);
+    num.style.fontSize = Math.max(9, 16*k)+"px";
+  }
+  for (i = 0; i < 2; i++){
+    var dot = el("sbdot", 195+(i-0.5)*16-3.5, 652, 7, 7);
+    dot.style.opacity = i === 0 ? "1" : ".45";
+  }
+  var search = el("sbsearch", 149, 668, 92, 26);
+  search.textContent = "Buscar"; search.style.fontSize = Math.max(8, 13*k)+"px";
+  var dock = el("sbdock", 12, 716, 366, 96);
+  dock.style.borderRadius = (28*k)+"px";
+  for (c = 0; c < 4; c++) el("sbghost", SB_COL_X[c]-30, 764-30, 60, 60);
+  el("sbhome", 128, 826, 134, 5);
+  return {px:px, py:py, k:k, slot:60*k};
+}
+var swapSel = -1;
+function openEditor(id, isNew){
+  S.editorPresetId = id; swapSel = -1;
+  var p = findPreset(id); if (!p) return;
+  $("editor-name").value = p.name;
+  $("btn-editor-back").textContent = currentFolder() ? currentFolder().name : "Predefinições";
+  renderEditor();
+  show("editor","push");
+  if (isNew) setTimeout(function(){ $("editor-name").focus(); $("editor-name").select(); }, 380);
+}
+function renderEditor(){
+  var p = findPreset(S.editorPresetId); if (!p) return;
+  var sb = S.editorSpringboard;
+  $("editor-bg").style.display = sb ? "none" : "";
+  $("editor-sb").className = sb ? "on" : "";
+  var bodyH = H - 44 - SAT, diagDy = Math.max(0, (bodyH - SAB - 436)/2);
+  $("editor-bg").style.top = (diagDy + 218) + "px";
+  if (sb){ $("view-editor").style.background = "#141a22"; }
+  else {
+    /* continue the diagram's own grey gradient (24 at its top edge,
+       234 at its bottom) out to the top and bottom of the tall screen;
+       stops are offset by the navbar height (background covers the view) */
+    var navH = 44 + SAT;
+    var g0 = Math.max(0, Math.round(24 - 0.482*Math.max(0, diagDy)));
+    var g1 = Math.min(255, Math.round(234 + 0.482*Math.max(0, bodyH - diagDy - 436)));
+    $("view-editor").style.background =
+      "linear-gradient(rgb("+g0+","+g0+","+g0+") 0px, rgb(24,24,24) " + (navH+diagDy) + "px," +
+      " rgb(234,234,234) " + (navH+diagDy+436) + "px, rgb("+g1+","+g1+","+g1+") " + (navH+bodyH) + "px)";
+  }
+  $("btn-editor-view").textContent = sb ? "Visão de Desvirar" : "Visão da Tela Inicial";
+  var wrap = $("editor-slots"); wrap.innerHTML = "";
+  var diag = sb ? buildEditorSbDiagram() : null;
+  var w = sb ? diag.slot : 58, h = sb ? diag.slot : 79;
+  for (var i=0;i<8;i++){
+    (function(i){
+      var slot = document.createElement("div");
+      slot.className = "slot" + (swapSel === i ? " sel" : "");
+      var inset = sb ? 0 : 3;
+      if (sb){
+        var col = i < 4 ? 2 : 3, row = i % 4;
+        slot.style.left = (diag.px + (SB_COL_X[col]-30)*diag.k)+"px";
+        slot.style.top = (diag.py + (SB_ROW_Y[row]-30)*diag.k)+"px";
+      } else {
+        slot.style.left = (FLIP_SLOTS[i][0]+inset)+"px"; slot.style.top = (FLIP_SLOTS[i][1]+inset+diagDy)+"px";
+      }
+      slot.style.width = (w-inset*2)+"px"; slot.style.height = (h-inset*2)+"px";
+      if (sb) slot.style.borderRadius = "22%";
+      var cv = document.createElement("canvas");
+      cv.width = w*3; cv.height = h*3;
+      var ctx = cv.getContext("2d");
+      ctx.fillStyle = "#fff"; ctx.fillRect(0,0,cv.width,cv.height);
+      var sy = sb ? cv.width/320 : cv.height/436;
+      var oy = sb ? (cv.height - 436*sy)/2 : 0;
+      drawStrokes(ctx, p.drawings[i] || [], cv.width/320, sy, 0, oy, 9);
+      slot.appendChild(cv);
+      attachSlotTap(slot, i);
+      wrap.appendChild(slot);
+    })(i);
+  }
+}
+function attachSlotTap(slot, i){
+  var timer = null, held = false, x0=0, y0=0;
+  slot.addEventListener("pointerdown", function(e){
+    e.preventDefault();
+    held = false; x0 = e.clientX; y0 = e.clientY;
+    timer = setTimeout(function(){
+      held = true;
+      swapSel = (swapSel === i) ? -1 : i;
+      document.querySelectorAll("#editor-slots .slot").forEach(function(el, ix){
+        el.classList.toggle("sel", ix === swapSel);
+      });
+    }, 450);
+  });
+  slot.addEventListener("pointermove", function(e){
+    if (Math.hypot(e.clientX-x0, e.clientY-y0) > 12 && timer){ clearTimeout(timer); timer = null; }
+  });
+  slot.addEventListener("pointerup", function(e){
+    if (timer){ clearTimeout(timer); timer = null; }
+    if (held) return;
+    if (swapSel >= 0 && swapSel !== i){
+      var p = findPreset(S.editorPresetId);
+      var tmp = p.drawings[swapSel]; p.drawings[swapSel] = p.drawings[i]; p.drawings[i] = tmp;
+      swapSel = -1; savePresets(); renderEditor();
+      return;
+    }
+    if (swapSel === i){ swapSel = -1; renderEditor(); return; }
+    openSlot(i);
+  });
+  slot.addEventListener("pointercancel", function(){ if (timer) clearTimeout(timer); });
+}
+$("btn-editor-view").addEventListener("click", function(){
+  S.editorSpringboard = !S.editorSpringboard;
+  store("editorSpringboard", S.editorSpringboard);
+  renderEditor();
+});
+$("btn-editor-back").addEventListener("click", function(){
+  commitEditorName();
+  renderPresets();
+  show("presets","pop");
+});
+function commitEditorName(){
+  var p = findPreset(S.editorPresetId); if (!p) return;
+  var v = $("editor-name").value.trim();
+  if (v) p.name = v;
+  savePresets();
+}
+$("editor-name").addEventListener("change", commitEditorName);
+$("editor-name").addEventListener("keydown", function(e){ if (e.key === "Enter"){ commitEditorName(); $("editor-name").blur(); } });
+
+/* ---------- slot drawing ---------- */
+function openSlot(i){
+  var p = findPreset(S.editorPresetId); if (!p) return;
+  S.slotIndex = i;
+  S.slotDrawing = clone(p.drawings[i] || []);
+  show("slot","push");
+}
+$("btn-slot-undo").addEventListener("click", function(){ S.slotDrawing.pop(); renderSlot(); });
+$("btn-slot-trash").addEventListener("click", function(){
+  actionSheet([
+    {label:"Apagar Desenho", cls:"destructive", fn:function(){ S.slotDrawing = []; renderSlot(); }},
+    {label:"Cancelar", cls:"cancel"}
+  ]);
+});
+$("btn-slot-done").addEventListener("click", function(){
+  var p = findPreset(S.editorPresetId);
+  if (p && S.slotIndex >= 0){
+    p.drawings[S.slotIndex] = clone(S.slotDrawing);
+    savePresets();
+  }
+  renderEditor();
+  show("editor","pop");
+});
+
+/* ---------- settings ---------- */
+function sbSrc(i){ return S.sbImages[i] || (i===0 ? "assets/Springboard1.jpg" : "assets/Springboard2.jpg"); }
+function sbDoodlePos(){
+  var p = S.sbDoodlePos;
+  if (!p || typeof p.x !== "number" || typeof p.y !== "number") return {x:333/390, y:402/844};
+  return {x:Math.max(0,Math.min(1,p.x)), y:Math.max(0,Math.min(1,p.y))};
+}
+function renderSettings(){
+  $("switch-reflip").classList.toggle("ison", S.reflippable);
+  $("sb-img1").src = sbSrc(0);
+  $("sb-img2").src = sbSrc(1);
+  var pos = sbDoodlePos(), marker = $("sb-marker");
+  marker.style.left = (pos.x*100)+"%";
+  marker.style.top = (pos.y*100)+"%";
+}
+$("switch-reflip").addEventListener("click", function(){
+  S.reflippable = !S.reflippable;
+  store("reflippable", S.reflippable);
+  if (S.reflippable) S.locked = false;
+  renderSettings();
+});
+var sbPickTarget = 0;
+function sbPick(i){ sbPickTarget = i; $("file-input").click(); }
+$("sb-swap1").addEventListener("click", function(){ sbPick(0); });
+$("sb-swap2").addEventListener("click", function(){ sbPick(1); });
+$("sb-thumb1").addEventListener("click", function(){ sbPick(0); });
+$("sb-thumb2").addEventListener("click", function(e){
+  if (!S.sbImages[1]){ sbPick(1); return; }
+  /* tap where the Doodle icon sits in the user's screenshot to mark it */
+  var r = $("sb-img2").getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  S.sbDoodlePos = {
+    x: Math.max(0.02, Math.min(0.98, (e.clientX-r.left)/r.width)),
+    y: Math.max(0.02, Math.min(0.98, (e.clientY-r.top)/r.height))
+  };
+  store("sbDoodlePos", S.sbDoodlePos);
+  renderSettings();
+});
+$("file-input").addEventListener("change", function(e){
+  var file = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  var url = URL.createObjectURL(file);
+  var img = new Image();
+  img.onload = function(){
+    var w = Math.min(960, img.naturalWidth);
+    var h = Math.round(img.naturalHeight * w / img.naturalWidth);
+    var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+    cv.getContext("2d").drawImage(img, 0, 0, w, h);
+    URL.revokeObjectURL(url);
+    S.sbImages[sbPickTarget] = cv.toDataURL("image/jpeg", 0.85);
+    store("sbImages", S.sbImages);
+    sbAspect[sbPickTarget] = img.naturalWidth / img.naturalHeight;
+    sbAspectSrc[sbPickTarget] = S.sbImages[sbPickTarget];
+    renderSettings(); renderSpringboardImages();
+    if (sbPickTarget === 1){
+      showIosBox("Foto trocada", "Agora toque na miniatura da direita bem em cima do ícone do Doodle, para marcar onde ele fica no seu print.", [{label:"Entendi"}]);
+    }
+  };
+  img.src = url;
+});
+$("btn-reset").addEventListener("click", function(){
+  showIosBox("Restaurar as imagens da tela inicial?", "", [
+    {label:"Cancelar"},
+    {label:"OK", fn:function(){
+      S.sbImages = [null,null]; store("sbImages", S.sbImages);
+      S.sbDoodlePos = {x:333/390, y:402/844}; store("sbDoodlePos", S.sbDoodlePos);
+      sbAspect = [390/844, 390/844]; sbAspectSrc = [null,null];
+      renderSettings(); renderSpringboardImages();
+    }}
+  ]);
+});
+$("btn-settings-done").addEventListener("click", function(){
+  show("presets","pop");
+  fadeSplash("assets/iForceSplash-tall.jpg", true);
+});
+$("btn-rostami").addEventListener("click", function(){
+  window.open("http://www.RostamiMagic.com", "_blank");
+});
+
+/* ---------- instructions ---------- */
+(function buildInstructions(){
+  var sc = $("instr-scroll"), dots = $("instr-dots");
+  var pages = sc.querySelectorAll(".instr-page").length;
+  for (var i=0;i<pages;i++){
+    var d = document.createElement("i"); dots.appendChild(d);
+  }
+  var ticking = false;
+  sc.addEventListener("scroll", function(){
+    if (ticking) return; ticking = true;
+    requestAnimationFrame(function(){
+      ticking = false;
+      var pg = Math.round(sc.scrollLeft/320);
+      if (pg !== S.instructionPage){ S.instructionPage = pg; store("instructionPage", pg); }
+      updateInstrDots();
+    });
+  });
+})();
+function updateInstrDots(){
+  var dots = $("instr-dots").children;
+  for (var i=0;i<dots.length;i++) dots[i].className = i === S.instructionPage ? "sel" : "";
+}
+function gotoInstrPage(pg, smooth){
+  pg = Math.max(0, Math.min(16, pg));
+  S.instructionPage = pg; store("instructionPage", pg);
+  $("instr-scroll").scrollTo({left: pg*320, behavior: smooth ? "smooth" : "auto"});
+  updateInstrDots();
+}
+$("btn-instructions").addEventListener("click", function(){
+  show("instructions","push");
+  requestAnimationFrame(function(){ gotoInstrPage(S.instructionPage || 0, false); });
+});
+$("btn-instr-back").addEventListener("click", function(){ show("settings","pop"); });
+$("btn-instr-prev").addEventListener("click", function(){ gotoInstrPage(S.instructionPage-1, true); });
+$("btn-instr-next").addEventListener("click", function(){ gotoInstrPage(S.instructionPage+1, true); });
+
+/* ---------- videos ---------- */
+var VIDEOS = [
+  {section:"Apresentação"},
+  {title:"Demonstração do iForce", len:"2:04", img:"Performance.png", url:"http://www.rostamimagic.com/iForceDemo.m4v"},
+  {section:"Instruções"},
+  {title:"Introdução", len:"1:15", img:"Introduction.png", url:"http://www.rostamimagic.com/Introduction.m4v"},
+  {title:"Desvirar", len:"3:52", img:"FlipIt.png", url:"http://www.rostamimagic.com/FlipIt.m4v"},
+  {title:"Tela Inicial Falsa", len:"3:48", img:"FakeSpringboard.png", url:"http://www.rostamimagic.com/FakeSpringboard.m4v"},
+  {title:"Desvirar e Deslizar", len:"3:36", img:"Flip-n-Swipe.png", url:"http://www.rostamimagic.com/Flip-n-Swipe.m4v"},
+  {title:"Apresentação Típica", len:"4:45", img:"TypicalPerformance.png", url:"http://www.rostamimagic.com/TypicalPerformance.m4v"},
+  {title:"Editando Predefinições", len:"3:01", img:"EditingPresets.png", url:"http://www.rostamimagic.com/EditingPresets.m4v"},
+  {title:"Considerações Finais", len:"13:01", img:"ClosingThoughts.png", url:"http://www.rostamimagic.com/ClosingThoughts.m4v"}
+];
+(function buildVideos(){
+  var list = $("videos-list");
+  VIDEOS.forEach(function(v){
+    if (v.section){
+      var h = document.createElement("div"); h.className = "secthead"; h.textContent = v.section;
+      list.appendChild(h); return;
+    }
+    var row = document.createElement("div"); row.className = "vrow";
+    row.innerHTML = '<img src="assets/'+v.img+'" alt=""><div class="vt"><b></b><span></span></div>';
+    row.querySelector("b").textContent = v.title;
+    row.querySelector("span").textContent = v.len;
+    row.addEventListener("click", function(){ window.open(v.url, "_blank"); });
+    list.appendChild(row);
+  });
+})();
+$("btn-videos").addEventListener("click", function(){ show("videos","push"); });
+$("btn-videos-back").addEventListener("click", function(){ show("settings","pop"); });
+
+
+/* ---------- fake springboard (modern iPhone) ----------
+   Full-screen pages; status bar (top) and dots/Buscar/dock/home-indicator
+   (bottom) stay fixed while the icon grid pages underneath, like iOS.
+   Secret selection: swipe left starting on cols 3-4, rows 1-4.
+   Rows 5-6, dots/Buscar, dock and home indicator only page. */
+var sbAspect = [390/844, 390/844];
+var sbAspectSrc = [null, null];
+function sbRect(i){
+  var a = sbAspect[i] || 390/844, rw, rh;
+  if (320/H > a){ rw = 320; rh = 320/a; } else { rh = H; rw = H*a; }
+  return {left:(320-rw)/2, top:(H-rh)/2, width:rw, height:rh};
+}
+function sbPlaceImg(img, r, dy){
+  img.style.left = r.left+"px";
+  img.style.top = (r.top-(dy||0))+"px";
+  img.style.width = r.width+"px";
+  img.style.height = r.height+"px";
+}
+function layoutSpringboard(){
+  var track = $("sb-track");
+  if (!track) return;
+  sbPlaceImg($("sb-page1"), sbRect(0));
+  sbPlaceImg($("sb-page2"), sbRect(1));
+  var r0 = sbRect(0);
+  var topH = Math.max(0, Math.min(H, r0.top + SB_STATUS_FRAC*r0.height));
+  $("sb-fixed-top").style.height = topH+"px";
+  sbPlaceImg($("sb-fixed-top-img"), r0);
+  var rc = sbRect(S.sbPage);
+  var stripTop = Math.max(0, Math.min(H, rc.top + SB_GRID_BOTTOM_FRAC*rc.height));
+  var bottom = $("sb-fixed-bottom");
+  bottom.style.top = stripTop+"px";
+  bottom.style.height = (H-stripTop)+"px";
+  sbPlaceImg($("sb-fixed-bottom-img"), rc, stripTop);
+  if (!sbDragging) track.style.transform = "translateX(" + (-320*S.sbPage) + "px)";
+}
+var sbDragging = false;
+function renderSpringboardImages(){
+  $("sb-page1").src = sbSrc(0);
+  $("sb-page2").src = sbSrc(1);
+  $("sb-fixed-top-img").src = sbSrc(0);
+  $("sb-fixed-bottom-img").src = sbSrc(S.sbPage);
+  [0,1].forEach(function(i){
+    var src = S.sbImages[i];
+    if (!src){ sbAspect[i] = 390/844; sbAspectSrc[i] = null; return; }
+    if (sbAspectSrc[i] === src) return;
+    sbAspectSrc[i] = src;
+    var probe = new Image();
+    probe.onload = function(){
+      if (probe.naturalWidth && probe.naturalHeight){
+        sbAspect[i] = probe.naturalWidth/probe.naturalHeight;
+        layoutSpringboard();
+      }
+    };
+    probe.src = src;
+  });
+  layoutSpringboard();
+}
+function setSbPage(pg, instant){
+  S.sbPage = Math.max(0, Math.min(1, pg));
+  var track = $("sb-track");
+  track.style.transition = instant ? "none" : "transform .34s cubic-bezier(.25,.8,.25,1)";
+  track.style.transform = "translateX(" + (-320*S.sbPage) + "px)";
+  renderSpringboardImages();
+}
+function enterSpringboard(mode){
+  S.sbMode = mode;
+  flipReset();
+  S.sbPage = 0;
+  renderSpringboardImages();
+  setSbPage(0, true);
+  show("springboard");
+}
+function launchDoodleFromSpringboard(){
+  var mode = S.sbMode;
+  S.sbMode = null;
+  if (mode === "fake" || mode === "flipnswipe"){
+    if (S.prediction >= 0 && armedPreset()){
+      var idx = S.prediction;
+      revealPrediction(idx);
+    }
+  }
+  show("doodle", "zoom");
+}
+function sbNormPoint(pt, page){
+  var r = sbRect(page);
+  return {x:(pt[0]-r.left)/r.width, y:(pt[1]-r.top)/r.height};
+}
+(function springboardInput(){
+  var el = $("view-springboard");
+  var x0 = null, y0 = null, t0 = 0, startPt = null;
+  var lastDx = 0, lastT = 0, vx = 0;
+  el.addEventListener("pointerdown", function(e){
+    x0 = e.clientX; y0 = e.clientY; t0 = Date.now();
+    startPt = stagePoint(e);
+    sbDragging = false; lastDx = 0; lastT = t0; vx = 0;
+    try{ el.setPointerCapture(e.pointerId); }catch(err){}
+  });
+  el.addEventListener("pointermove", function(e){
+    if (x0 == null) return;
+    var dx = (e.clientX-x0)/SCALE, dy = (e.clientY-y0)/SCALE;
+    if (!sbDragging && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)){
+      sbDragging = true;
+      $("sb-track").style.transition = "none";
+    }
+    if (!sbDragging) return;
+    var now = Date.now();
+    if (now > lastT) vx = 0.7*vx + 0.3*((dx-lastDx)/(now-lastT));
+    lastDx = dx; lastT = now;
+    var offset = -320*S.sbPage + dx;
+    if (offset > 0) offset *= 0.35;
+    if (offset < -320) offset = -320 + (offset+320)*0.35;
+    $("sb-track").style.transform = "translateX(" + offset + "px)";
+  });
+  function finish(e, cancelled){
+    if (x0 == null) return;
+    var dx = (e.clientX-x0)/SCALE, dy = (e.clientY-y0)/SCALE;
+    var pt = startPt, wasDragging = sbDragging, dt = Date.now()-t0;
+    if (Date.now()-lastT > 80) vx = 0; /* held still before release: no flick */
+    x0 = null; sbDragging = false;
+    if (!cancelled && (wasDragging || Math.abs(dx) > 42)){
+      var target = S.sbPage;
+      if (dx < -56 || vx < -0.45) target = Math.min(1, S.sbPage+1);
+      else if (dx > 56 || vx > 0.45) target = Math.max(0, S.sbPage-1);
+      if (target === 1 && S.sbPage === 0 && S.sbMode === "fake" && armedPreset() && !S.locked){
+        var n = sbNormPoint(pt, 0);
+        var idx = sbZoneIndex(n.x, n.y);
+        if (idx >= 0) S.prediction = idx;
+      }
+      setSbPage(target);
+      return;
+    }
+    if (wasDragging){ setSbPage(S.sbPage); return; }
+    /* tap: launch from the marked Doodle icon position on page 2 */
+    if (!cancelled && Math.hypot(dx,dy) < 14 && dt < 600 && S.sbPage === 1){
+      var n2 = sbNormPoint(pt, 1), pos = sbDoodlePos();
+      var dist = Math.hypot((n2.x-pos.x)*390, (n2.y-pos.y)*844);
+      if (dist <= 46) launchDoodleFromSpringboard();
+    }
+  }
+  el.addEventListener("pointerup", function(e){ finish(e, false); });
+  el.addEventListener("pointercancel", function(e){ finish(e, true); });
+})();
+
+/* ---------- Flip It (DeviceOrientation) ----------
+   a = proper-acceleration direction in device coords, from beta/gamma:
+   a = (-cos(beta)sin(gamma), sin(beta), cos(beta)cos(gamma))
+   face up: a=(0,0,1)   face down: a=(0,0,-1)
+   Lifting an edge from face-down: top a_y>0 =1, right a_x>0 =2,
+   bottom a_y<0 =3, left a_x<0 =4. Decision in the first ~30 degrees;
+   fast = 1-4, slow = 5-8. */
+var flip = { state:"idle", tLeave:0, decided:false };
+function flipReset(){ flip.state = "idle"; flip.decided = false; }
+var motionAsked = false;
+function requestMotionPermission(){
+  if (motionAsked) return;
+  motionAsked = true;
+  try{
+    if (typeof DeviceOrientationEvent !== "undefined" &&
+        typeof DeviceOrientationEvent.requestPermission === "function"){
+      DeviceOrientationEvent.requestPermission().catch(function(){});
+    }
+  }catch(e){}
+}
+function flipActive(){
+  if (!armedPreset() || S.locked) return false;
+  return S.view === "doodle" || S.view === "springboard";
+}
+function onOrientation(e){
+  if (e.beta == null || e.gamma == null) return;
+  if (!flipActive()){ flipReset(); return; }
+  var b = e.beta*Math.PI/180, g = e.gamma*Math.PI/180;
+  var ax = -Math.cos(b)*Math.sin(g), ay = Math.sin(b), az = Math.cos(b)*Math.cos(g);
+  var now = performance.now();
+  if (flip.state === "idle"){
+    if (az < -0.90){ flip.state = "facedown"; flip.decided = false; flip.tLeave = 0; }
+  } else if (flip.state === "facedown"){
+    if (az > -0.996 && !flip.tLeave) flip.tLeave = now;      /* started lifting (~5 deg) */
+    if (az > -0.866){                                          /* 30 degrees: decide */
+      var dt = flip.tLeave ? now - flip.tLeave : 0;
+      var slow = dt > 350;
+      var dir;
+      if (Math.abs(ay) >= Math.abs(ax)) dir = ay > 0 ? 0 : 2;
+      else dir = ax > 0 ? 1 : 3;
+      flip.state = "decided"; flip.decided = true;
+      handleFlipDecision(dir, slow);
+    }
+  } else if (flip.state === "decided"){
+    if (az > 0.45) flipReset();                               /* facing up again: re-arm */
+  }
+}
+window.addEventListener("deviceorientation", onOrientation);
+function handleFlipDecision(dir, slow){
+  var idx = predictionIndex(dir, slow);
+  if (S.view === "springboard"){
+    /* Flip-n-Swipe: prediction set secretly, spectator swipes & taps Doodle */
+    S.prediction = idx;
+    if (S.sbMode === "fake") S.sbMode = "flipnswipe";
+    setSbPage(0);
+    if (!S.reflippable){ /* lock after launch, handled in reveal */ }
+  } else if (S.view === "doodle"){
+    revealPrediction(idx);
+  }
+}
+
+/* keyboard fallback for testing (no visible UI):
+   arrows = flip direction (Up=1 Right=2 Down=3 Left=4), Shift = slow */
+document.addEventListener("keydown", function(e){
+  var tag = (e.target && e.target.tagName) || "";
+  if (tag === "INPUT" || tag === "TEXTAREA") return;
+  if (S.view === "instructions"){
+    if (e.key === "ArrowLeft"){ gotoInstrPage(S.instructionPage-1, true); e.preventDefault(); }
+    if (e.key === "ArrowRight"){ gotoInstrPage(S.instructionPage+1, true); e.preventDefault(); }
+    return;
+  }
+  if (S.view === "doodle" && (e.key === "2" || e.key === "3")){ secretSwipe(parseInt(e.key,10)); return; }
+  var dir = {ArrowUp:0, ArrowRight:1, ArrowDown:2, ArrowLeft:3}[e.key];
+  if (dir === undefined) return;
+  if (!flipActive()) return;
+  e.preventDefault();
+  handleFlipDecision(dir, e.shiftKey);
+});
+
+/* ---------- hint & splash ---------- */
+function showHint(){
+  if (S.neverHint || S.hintShown) return;
+  S.hintShown = true;
+  $("swipehint").classList.add("show");
+}
+function hideHint(){ $("swipehint").classList.remove("show"); }
+$("btn-never").addEventListener("click", function(){
+  S.neverHint = true; store("neverHint", true); hideHint();
+});
+$("swipehint").addEventListener("pointerdown", function(e){
+  if (e.target.id !== "btn-never") hideHint();
+});
+function fadeSplash(src, dark){
+  var sp = $("splash");
+  $("splash-img").src = src;
+  sp.classList.toggle("dark", !!dark);
+  sp.classList.remove("gone");
+  sp.style.transition = "none"; sp.style.opacity = "1";
+  setTimeout(function(){
+    sp.style.transition = "opacity .45s ease";
+    sp.style.opacity = "0";
+    sp.classList.add("gone");
+  }, 650);
+}
+
+/* ---------- init ---------- */
+document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+layout();
+restoreLastDrawing();
+renderPaint();
+renderSpringboardImages();
+updateInstrDots();
+setTimeout(function(){
+  $("splash").classList.add("gone");
+  setTimeout(showHint, 500);
+}, 950);
+
+/* invisible test hooks (no UI) */
+window.__iforce = {
+  state: S,
+  show: show,
+  armPreset: armPreset,
+  flip: function(dir, slow){ handleFlipDecision(dir, !!slow); },
+  secretSwipe: secretSwipe,
+  enterSpringboard: enterSpringboard,
+  setSbPage: setSbPage,
+  sbZoneIndex: sbZoneIndex,
+  sbRect: sbRect,
+  layoutSpringboard: layoutSpringboard,
+  renderSettings: renderSettings,
+  launchDoodle: launchDoodleFromSpringboard,
+  renderPresets: renderPresets,
+  openEditor: openEditor,
+  gotoInstrPage: gotoInstrPage,
+  layout: layout,
+  metrics: function(){ return {H:H, SCALE:SCALE, SAT:SAT, SAB:SAB, canvasH:canvasH()}; }
+};
+
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
