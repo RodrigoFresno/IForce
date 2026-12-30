@@ -18,12 +18,12 @@
 <title>Doodle</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;background:#000;overflow:hidden}
+html,body{height:var(--app-h,100%);background:#000;overflow:hidden}
 body{font-family:Helvetica,Arial,sans-serif;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:none}
 input{-webkit-user-select:text;user-select:text;touch-action:manipulation;font-family:Helvetica,Arial,sans-serif}
 button{font-family:Helvetica,Arial,sans-serif;cursor:pointer;background:none;border:none;color:inherit}
 button:active{filter:brightness(.82)}
-#wrap{position:fixed;inset:0;background:#000}
+#wrap{position:fixed;left:0;right:0;top:0;height:var(--app-h,100%);background:#000}
 #safeprobe{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;
  padding-top:max(env(safe-area-inset-top,0px),var(--top-padding,0px));
  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
@@ -813,42 +813,58 @@ function layout(){
   var probe = getComputedStyle($("safeprobe"));
   var satPx = parseFloat(probe.paddingTop) || 0;
   var sabPx = parseFloat(probe.paddingBottom) || 0;
-  /* full-glass standalone, verified on the real iPhone 16e: with
-     black-translucent + viewport-fit=cover iOS hands the page a layout
-     viewport shorter than the physical screen by exactly the status-bar
-     height (390x797 on the 390x844 glass) AND that viewport's origin sits
-     BELOW the physical status bar (physical y=47). So a stage sized by
-     the physical height (844) with its top at viewport y=0 pushes the
-     bottom toolbar 47px past the visible bottom -- the black bar eating
-     the drawing tools. Correct geometry: stage height = physical height,
-     shifted UP by the missing slice (top = -47 in viewport coords =
-     physical y=0, behind the translucent clock blur), so the stage
-     bottom lands at viewport y=797 = physical 844, flush with the glass. */
-  var standalone = window.navigator.standalone === true;
+  /* Full-glass standalone, geometry proven on the real iPhone 16e
+     (screen recording, 2026-12-30) and identical to the approved iMilk:
+     with black-translucent + viewport-fit=cover iOS gives the page a
+     layout viewport SHORTER than the glass by the status-bar height
+     (innerHeight 797 on the 390x844 screen) whose origin is the PHYSICAL
+     TOP (y=0, behind the clock) -- the missing 47px strip sits at the
+     BOTTOM. Two traps, both seen on the device: (1) html/body sized to
+     that short viewport CLIP an 844px stage at y=797, eating the whole
+     bottom toolbar and leaving the black band; (2) env(safe-area-inset-top)
+     can report 0 in standalone, dropping titles under the clock. And
+     shifting the stage up by the missing slice (the v4 attempt) is wrong:
+     the origin is already the physical top.
+     Correct geometry: stage height = physical screen height, top = 0,
+     html/body/#wrap unclipped to the physical height via --app-h so the
+     stage paints into the bottom strip, toolbar flush with the glass.
+     Top padding never depends on env() alone: it is at least the missing
+     slice (screen.height - innerHeight) and at least 47px, the 16e
+     status bar, so titles stay below the clock in every combination
+     (innerHeight 797 or 844 x env() 0 or 47). */
+  var embedded = false;
+  try { embedded = window.self !== window.top; } catch (e) { embedded = true; }
+  var standalone = !embedded && (window.navigator.standalone === true ||
+    (window.matchMedia && (window.matchMedia("(display-mode: standalone)").matches ||
+                           window.matchMedia("(display-mode: fullscreen)").matches)));
   stage.classList.toggle("standalone", standalone);
   PHYSH = vh; TOPBLEED = 0;
+  var fullGlass = false;
   if (standalone && vh >= vw && window.screen){
     var sh = Math.max(window.screen.height || 0, window.screen.width || 0);
     var sw = Math.min(window.screen.height || 0, window.screen.width || 0);
-    if (sh > vh && sh - vh <= 90 && Math.abs(sw - vw) <= 2){
-      PHYSH = sh; TOPBLEED = sh - vh;
+    if (sw > 0 && sw <= 520 && sh > sw && sh >= vh && sh - vh <= 90 && Math.abs(sw - vw) <= 2){
+      PHYSH = sh; TOPBLEED = sh - vh; fullGlass = true;
     }
   }
+  if (fullGlass) document.documentElement.style.setProperty("--app-h", PHYSH + "px");
+  else document.documentElement.style.removeProperty("--app-h");
   SCALE = Math.min(vw/320, 460/320);
   if (PHYSH/SCALE >= 480){
     /* tall enough (the iPhone 16e case, 390x844): the stage fills the whole
        screen edge to edge; notch/home-indicator/Muse tab bar become
        inner padding so backgrounds run behind them, controls stay clear */
     H = PHYSH/SCALE;
-    /* no black cushion under the bottom bars in full-glass standalone:
-       toolbar buttons sit flush at the physical bottom (only the bars'
-       own ~5 design-unit padding, ~6px, below them); the home indicator
-       simply overlays the toolbar background. Embedded previews keep
-       the probed bottom inset so controls clear the Muse tab bar. */
-    if (TOPBLEED > 0) sabPx = 0;
-    SAT = Math.max(satPx, TOPBLEED)/SCALE; SAB = sabPx/SCALE;
+    if (fullGlass){
+      /* toolbar flush at the physical bottom, no black cushion; the home
+         indicator simply overlays the toolbar background. Embedded
+         previews keep the probed bottom inset for the Muse tab bar. */
+      sabPx = 0;
+      satPx = Math.max(satPx, TOPBLEED, 47);
+    }
+    SAT = satPx/SCALE; SAB = sabPx/SCALE;
     stage.style.height = H + "px";
-    stage.style.transform = "translate(" + ((vw-320*SCALE)/2) + "px," + (-TOPBLEED) + "px) scale(" + SCALE + ")";
+    stage.style.transform = "translate(" + ((vw-320*SCALE)/2) + "px,0px) scale(" + SCALE + ")";
   } else {
     /* landscape/desktop-short: fit the original 320x480 stage centred */
     SCALE = Math.min(vw/320, vh/480, 460/320);
@@ -864,6 +880,12 @@ function layout(){
 }
 window.addEventListener("resize", layout);
 window.addEventListener("orientationchange", function(){ setTimeout(layout, 60); });
+window.addEventListener("load", layout);
+window.addEventListener("pageshow", layout);
+if (window.visualViewport) window.visualViewport.addEventListener("resize", layout);
+/* iOS standalone sometimes settles innerHeight/screen a beat after first
+   paint; re-measure once settled so the stage never stays clipped */
+setTimeout(layout, 150); setTimeout(layout, 600);
 
 /* ---------- persistence ---------- */
 function store(key, val){ try{ localStorage.setItem("iforce."+key, JSON.stringify(val)); }catch(e){} }
